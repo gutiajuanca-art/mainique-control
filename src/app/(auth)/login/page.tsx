@@ -49,7 +49,7 @@ export default function LoginPage() {
           <p className="text-blue-300 text-sm mt-1">Grifo Mainique E.I.R.L.</p>
         </div>
 
-        <Card className="border-0 shadow-2xl bg-white/95 backdrop-blur">
+        <Card className="border-0 shadow-2xl bg-white/95 dark:bg-slate-800/90 dark:border dark:border-white/10 backdrop-blur">
           <CardHeader className="space-y-1 pb-4">
             <CardTitle className="text-2xl text-center">Iniciar sesión</CardTitle>
             <CardDescription className="text-center">

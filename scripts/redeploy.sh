@@ -8,7 +8,8 @@ echo "=== Mainique Control — Redeploy ==="
 
 git -C "$DEPLOY_DIR" pull
 
-docker build --force-rm -t mainique-app:latest \
+# BuildKit activo para usar cache mounts del Dockerfile
+DOCKER_BUILDKIT=1 docker build -t mainique-app:latest \
   -f "$DEPLOY_DIR/Dockerfile.prod" \
   "$DEPLOY_DIR"
 

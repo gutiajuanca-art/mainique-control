@@ -1,23 +1,28 @@
+# syntax=docker/dockerfile:1
 # ─── Build stage ──────────────────────────────────────────────────────────────
 FROM node:22-alpine AS builder
 WORKDIR /app
 
 COPY package*.json ./
 COPY prisma ./prisma
-RUN npm ci
+# Cache npm packages between builds — reruns only when package.json changes
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci
 
 COPY . .
-RUN npm run build
+# Cache Next.js compilation output — reruns faster on incremental changes
+RUN --mount=type=cache,target=/app/.next/cache \
+    npm run build
 
 # ─── Runner stage ─────────────────────────────────────────────────────────────
 FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 
-# Install prod deps (postinstall runs prisma generate)
 COPY package*.json ./
 COPY prisma/schema.prisma ./prisma/schema.prisma
-RUN npm ci --omit=dev
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev
 
 COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/public ./public
@@ -28,5 +33,4 @@ COPY --from=builder /app/next.config.ts ./next.config.ts
 COPY --from=builder /app/prisma/migrations ./prisma/migrations
 
 EXPOSE 3000
-# Migrate then start
 CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node_modules/.bin/tsx server.ts"]

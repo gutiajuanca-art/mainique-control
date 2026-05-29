@@ -32,7 +32,7 @@ export const createClientSchema = z.object({
   name: z.string().min(2, 'El nombre debe tener al menos 2 caracteres').max(200),
   dni: z.string().length(8, 'El DNI debe tener 8 dígitos').optional().or(z.literal('')),
   ruc: z.string().length(11, 'El RUC debe tener 11 dígitos').optional().or(z.literal('')),
-  phone: z.string().max(20).optional().or(z.literal('')),
+  phone: z.string().max(9, 'El celular debe tener máximo 9 dígitos').optional().or(z.literal('')),
   email: z.string().email().optional().or(z.literal('')),
   address: z.string().max(300).optional().or(z.literal('')),
   notes: z.string().max(500).optional().or(z.literal('')),
@@ -67,7 +67,7 @@ export const updateProductSchema = z.object({
 export const inlineClientSchema = z.object({
   name: z.string().min(2, 'El nombre debe tener al menos 2 caracteres').max(200),
   dni: z.string().length(8, 'El DNI debe tener 8 dígitos').optional().or(z.literal('')),
-  phone: z.string().max(20).optional().or(z.literal('')),
+  phone: z.string().max(9, 'El celular debe tener máximo 9 dígitos').optional().or(z.literal('')),
 })
 
 // ─── Sale Schemas ──────────────────────────────────────────────────────────

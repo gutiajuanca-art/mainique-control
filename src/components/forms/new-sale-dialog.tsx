@@ -532,7 +532,7 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">Celular</Label>
-                  <Input {...register('clientData.phone')} placeholder="999 000 000" autoComplete="off" />
+                  <Input {...register('clientData.phone')} placeholder="999 000 000" maxLength={9} autoComplete="off" />
                 </div>
               </div>
             </div>

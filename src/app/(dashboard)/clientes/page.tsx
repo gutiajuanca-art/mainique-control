@@ -147,7 +147,7 @@ function NewClientDialog({ onClose, onSuccess }: { onClose: () => void; onSucces
           </div>
           <div className="space-y-2">
             <Label>Teléfono</Label>
-            <Input {...register('phone')} placeholder="999 999 999" />
+            <Input {...register('phone')} placeholder="999 999 999" maxLength={9} />
           </div>
           <div className="space-y-2">
             <Label>Dirección</Label>

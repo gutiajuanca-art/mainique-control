@@ -91,6 +91,7 @@ model User {
   closures       DailyClosure[]
   auditLogs      AuditLog[]
   fuelStocks     FuelStock[]     @relation("FuelStockCreatedBy")
+  fuelStockLogs  FuelStockLog[]  @relation("FuelStockLogCreatedBy")
   expenses       Expense[]       @relation("ExpenseCreatedBy")
 
   @@index([email])
@@ -136,9 +137,10 @@ model Product {
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
-  saleItems SaleItem[]
-  fuelStock FuelStock?
-  expenses  Expense[]
+  saleItems     SaleItem[]
+  fuelStock     FuelStock?
+  fuelStockLogs FuelStockLog[]
+  expenses      Expense[]
 
   @@index([type])
   @@index([isActive])
@@ -337,6 +339,23 @@ model FuelStock {
   createdBy User    @relation("FuelStockCreatedBy", fields: [createdById], references: [id])
 
   @@index([productId])
+}
+
+model FuelStockLog {
+  id            String   @id @default(cuid())
+  productId     String
+  gallonsBefore Decimal  @db.Decimal(10, 3)
+  gallonsAfter  Decimal  @db.Decimal(10, 3)
+  delta         Decimal  @db.Decimal(10, 3)
+  notes         String?
+  createdById   String
+  createdAt     DateTime @default(now())
+
+  product   Product @relation(fields: [productId], references: [id])
+  createdBy User    @relation("FuelStockLogCreatedBy", fields: [createdById], references: [id])
+
+  @@index([productId])
+  @@index([createdAt])
 }
 
 model Expense {

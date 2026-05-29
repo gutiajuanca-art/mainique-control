@@ -191,7 +191,14 @@ function NewOrderDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess
             <Label>Cliente *</Label>
             <Controller control={control} name="clientId" render={({ field }) => (
               <Select value={field.value} onValueChange={field.onChange}>
-                <SelectTrigger><SelectValue placeholder="Seleccionar..." /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue placeholder="Seleccionar...">
+                    {(v: string | null) => {
+                      const c = clients.find(x => x.id === v)
+                      return c ? c.name : <span className="text-muted-foreground">Seleccionar...</span>
+                    }}
+                  </SelectValue>
+                </SelectTrigger>
                 <SelectContent>
                   {clients.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                 </SelectContent>
@@ -206,7 +213,7 @@ function NewOrderDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess
             </div>
             <div className="space-y-2">
               <Label>RUC</Label>
-              <Input {...register('ruc')} placeholder="20XXXXXXXXX" />
+              <Input {...register('ruc')} placeholder="20XXXXXXXXX" maxLength={11} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">

@@ -610,7 +610,7 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">RUC</Label>
-                  <Input {...register('ruc')} placeholder="20XXXXXXXXX" />
+                  <Input {...register('ruc')} placeholder="20XXXXXXXXX" maxLength={11} />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">Fecha estimada de pago</Label>

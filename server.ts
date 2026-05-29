@@ -18,7 +18,7 @@ app.prepare().then(() => {
   })
 
   const io = new SocketIO(httpServer, {
-    cors: { origin: '*', methods: ['GET', 'POST'] },
+    cors: { origin: process.env.NEXTAUTH_URL ?? 'http://localhost:3000', methods: ['GET', 'POST'] },
     path: '/api/socket',
   })
 

@@ -225,9 +225,7 @@ function NewExpenseDialog({ onClose, onSuccess }: { onClose: () => void; onSucce
               render={({ field }) => (
                 <Select value={field.value ?? 'DINERO'} onValueChange={field.onChange}>
                   <SelectTrigger>
-                    <SelectValue>
-                      {(v: string | null) => v === 'GALONES' ? 'Galones (descuenta tanque)' : 'Dinero en efectivo'}
-                    </SelectValue>
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="DINERO">Dinero en efectivo</SelectItem>
@@ -251,12 +249,7 @@ function NewExpenseDialog({ onClose, onSuccess }: { onClose: () => void; onSucce
                   render={({ field }) => (
                     <Select value={field.value ?? ''} onValueChange={field.onChange}>
                       <SelectTrigger>
-                        <SelectValue placeholder="Seleccionar tanque...">
-                          {(v: string | null) => {
-                            const p = fuelProducts.find(x => x.id === v)
-                            return p ? p.name : <span className="text-muted-foreground">Seleccionar tanque...</span>
-                          }}
-                        </SelectValue>
+                        <SelectValue placeholder="Seleccionar tanque..." />
                       </SelectTrigger>
                       <SelectContent>
                         {fuelProducts.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}

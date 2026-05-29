@@ -79,12 +79,7 @@ export function RegisterPaymentDialog({ credit, onClose, onSuccess }: Props) {
               render={({ field }) => (
                 <Select value={field.value} onValueChange={field.onChange}>
                   <SelectTrigger>
-                    <SelectValue>
-                      {(v: string | null) => ({
-                        EFECTIVO: 'Efectivo', YAPE: 'Yape', BCP: 'BCP',
-                        BBVA: 'BBVA', BANCO_NACION: 'Banco de la Nación', OTROS: 'Otros',
-                      }[v ?? ''] ?? 'Seleccionar...')}
-                    </SelectValue>
+                    <SelectValue placeholder="Seleccionar..." />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="EFECTIVO">Efectivo</SelectItem>

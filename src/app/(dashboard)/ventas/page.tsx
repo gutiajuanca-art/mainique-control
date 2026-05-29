@@ -86,9 +86,7 @@ export default function VentasPage() {
           <div className="flex flex-wrap gap-3">
             <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? 'all')}>
               <SelectTrigger className="w-36">
-                <SelectValue placeholder="Estado">
-                  {(v: string | null) => ({ all: 'Todos', ACTIVA: 'Activas', ANULADA: 'Anuladas' }[v ?? 'all'] ?? 'Estado')}
-                </SelectValue>
+                <SelectValue placeholder="Estado" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todos</SelectItem>
@@ -98,13 +96,7 @@ export default function VentasPage() {
             </Select>
             <Select value={methodFilter} onValueChange={(v) => setMethodFilter(v ?? 'all')}>
               <SelectTrigger className="w-44">
-                <SelectValue placeholder="Forma de pago">
-                  {(v: string | null) => ({
-                    all: 'Todas las formas', EFECTIVO: 'Efectivo', YAPE: 'Yape',
-                    BCP: 'BCP', BBVA: 'BBVA', BANCO_NACION: 'Banco Nación',
-                    CREDITO: 'Crédito', ORDEN_COMPRA: 'Orden de Compra',
-                  }[v ?? 'all'] ?? 'Forma de pago')}
-                </SelectValue>
+                <SelectValue placeholder="Forma de pago" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todas las formas</SelectItem>

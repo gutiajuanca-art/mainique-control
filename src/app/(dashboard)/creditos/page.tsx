@@ -59,12 +59,7 @@ export default function CreditosPage() {
       <div className="flex gap-3">
         <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? 'all')}>
           <SelectTrigger className="w-44">
-            <SelectValue placeholder="Estado">
-              {(v: string | null) => ({
-                all: 'Todos', PENDIENTE: 'Pendientes', PARCIAL: 'Parciales',
-                PAGADO: 'Pagados', VENCIDO: 'Vencidos', MOROSO: 'Morosos',
-              }[v ?? 'all'] ?? 'Estado')}
-            </SelectValue>
+            <SelectValue placeholder="Estado" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todos</SelectItem>

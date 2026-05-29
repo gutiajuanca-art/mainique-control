@@ -70,12 +70,7 @@ export default function OrdenesCompraPage() {
       <div className="flex gap-3">
         <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? 'all')}>
           <SelectTrigger className="w-40">
-            <SelectValue placeholder="Estado">
-              {(v: string | null) => ({
-                all: 'Todas', PENDIENTE: 'Pendientes', FACTURADA: 'Facturadas',
-                COBRADA: 'Cobradas', VENCIDA: 'Vencidas', MOROSA: 'Morosas',
-              }[v ?? 'all'] ?? 'Estado')}
-            </SelectValue>
+            <SelectValue placeholder="Estado" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todas</SelectItem>
@@ -124,12 +119,7 @@ export default function OrdenesCompraPage() {
                     <td className="py-3">
                       <Select value={order.status} onValueChange={(v) => { if (v) handleStatusChange(order.id, v) }}>
                         <SelectTrigger className="h-7 w-36 text-xs">
-                          <SelectValue>
-                            {(v: string | null) => ({
-                              PENDIENTE: 'Pendiente', FACTURADA: 'Facturada',
-                              COBRADA: 'Cobrada', VENCIDA: 'Vencida', MOROSA: 'Morosa',
-                            }[v ?? ''] ?? 'Estado')}
-                          </SelectValue>
+                          <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="PENDIENTE">Pendiente</SelectItem>
@@ -192,12 +182,7 @@ function NewOrderDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess
             <Controller control={control} name="clientId" render={({ field }) => (
               <Select value={field.value} onValueChange={field.onChange}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Seleccionar...">
-                    {(v: string | null) => {
-                      const c = clients.find(x => x.id === v)
-                      return c ? c.name : <span className="text-muted-foreground">Seleccionar...</span>
-                    }}
-                  </SelectValue>
+                  <SelectValue placeholder="Seleccionar..." />
                 </SelectTrigger>
                 <SelectContent>
                   {clients.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}

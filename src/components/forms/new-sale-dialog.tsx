@@ -299,12 +299,7 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
                   <div className="flex items-center gap-2">
                     <Select value={item.fuelCat || ''} onValueChange={v => { if (v) selectFuelCat(idx, v) }}>
                       <SelectTrigger className="flex-1">
-                        <SelectValue placeholder="Seleccionar combustible...">
-                          {(v: string | null) => v && FUEL_CAT_LABELS[v]
-                            ? <span className="font-medium">{FUEL_CAT_LABELS[v]}{fuelProductMap[v] ? ` — S/ ${fuelProductMap[v].price.toFixed(2)}/gal` : ''}</span>
-                            : <span className="text-muted-foreground">Seleccionar combustible...</span>
-                          }
-                        </SelectValue>
+                        <SelectValue placeholder="Seleccionar combustible..." />
                       </SelectTrigger>
                       <SelectContent>
                         {availableFuelCats
@@ -350,9 +345,7 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
                           <Label className="text-xs text-muted-foreground">Modo de ingreso</Label>
                           <Select value={item.inputMode} onValueChange={v => switchFuelMode(idx, v as InputMode)}>
                             <SelectTrigger>
-                              <SelectValue>
-                                {(v: string | null) => v === 'gallons' ? 'Por galones' : 'Por monto (S/)'}
-                              </SelectValue>
+                              <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
                               <SelectItem value="soles">Por monto (S/)</SelectItem>
@@ -424,12 +417,7 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
                     updateProductItem(idx, { productId: v, unitPrice: p?.price ?? 0 })
                   }}>
                     <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Seleccionar producto...">
-                        {(v: string | null) => {
-                          const p = nonFuelProducts.find(x => x.id === v)
-                          return p ? p.name : <span className="text-muted-foreground">Seleccionar producto...</span>
-                        }}
-                      </SelectValue>
+                      <SelectValue placeholder="Seleccionar producto..." />
                     </SelectTrigger>
                     <SelectContent>
                       {nonFuelProducts.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
@@ -480,9 +468,7 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
             <Label className="text-sm font-semibold">Tipo de pago</Label>
             <Select value={paymentType} onValueChange={v => setPaymentType(v as PaymentType)}>
               <SelectTrigger>
-                <SelectValue>
-                  {(v: string | null) => PAYMENT_TYPES.find(p => p.value === v)?.label ?? 'Pago completo'}
-                </SelectValue>
+                <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {PAYMENT_TYPES.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
@@ -554,9 +540,7 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
                     render={({ field }) => (
                       <Select value={field.value ?? 'EFECTIVO'} onValueChange={field.onChange}>
                         <SelectTrigger>
-                          <SelectValue>
-                            {(v: string | null) => CASH_METHODS.find(m => m.value === v)?.label ?? 'Efectivo'}
-                          </SelectValue>
+                          <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           {CASH_METHODS.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}

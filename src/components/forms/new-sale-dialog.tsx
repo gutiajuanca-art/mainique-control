@@ -299,7 +299,11 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
                   <div className="flex items-center gap-2">
                     <Select value={item.fuelCat || ''} onValueChange={v => { if (v) selectFuelCat(idx, v) }}>
                       <SelectTrigger className="flex-1">
-                        <SelectValue placeholder="Seleccionar combustible..." />
+                        <SelectValue placeholder="Seleccionar combustible...">
+                          {item.fuelCat
+                            ? `${FUEL_CAT_LABELS[item.fuelCat] ?? item.fuelCat}${fuelProductMap[item.fuelCat] ? ` — S/ ${fuelProductMap[item.fuelCat].price.toFixed(2)}/gal` : ''}`
+                            : undefined}
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         {availableFuelCats
@@ -417,7 +421,9 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
                     updateProductItem(idx, { productId: v, unitPrice: p?.price ?? 0 })
                   }}>
                     <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Seleccionar producto..." />
+                      <SelectValue placeholder="Seleccionar producto...">
+                        {item.productId ? nonFuelProducts.find(p => p.id === item.productId)?.name : undefined}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {nonFuelProducts.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}

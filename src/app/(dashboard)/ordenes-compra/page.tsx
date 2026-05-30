@@ -182,7 +182,9 @@ function NewOrderDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess
             <Controller control={control} name="clientId" render={({ field }) => (
               <Select value={field.value} onValueChange={field.onChange}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Seleccionar..." />
+                  <SelectValue placeholder="Seleccionar...">
+                    {field.value ? clients.find(c => c.id === field.value)?.name : undefined}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {clients.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}

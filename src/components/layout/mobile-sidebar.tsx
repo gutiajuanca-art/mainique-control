@@ -7,13 +7,15 @@ import { useSession } from 'next-auth/react'
 import { cn } from '@/lib/utils'
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
-import { Menu, Fuel, LayoutDashboard, ShoppingCart, Users, CreditCard, Package, BarChart3, Lock, Settings, ClipboardList, ShieldCheck } from 'lucide-react'
+import { Menu, Fuel, LayoutDashboard, ShoppingCart, Users, CreditCard, Package, BarChart3, Lock, Settings, ClipboardList, ShieldCheck, Droplets, Receipt } from 'lucide-react'
 
 const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['ADMIN', 'EMPLEADO'] },
   { href: '/ventas', label: 'Ventas', icon: ShoppingCart, roles: ['ADMIN', 'EMPLEADO'] },
   { href: '/clientes', label: 'Clientes', icon: Users, roles: ['ADMIN', 'EMPLEADO'] },
   { href: '/creditos', label: 'Créditos', icon: CreditCard, roles: ['ADMIN', 'EMPLEADO'] },
+  { href: '/tanque', label: 'Tanque General', icon: Droplets, roles: ['ADMIN', 'EMPLEADO'] },
+  { href: '/gastos', label: 'Gastos del Grifo', icon: Receipt, roles: ['ADMIN', 'EMPLEADO'] },
   { href: '/ordenes-compra', label: 'Órdenes de Compra', icon: ClipboardList, roles: ['ADMIN', 'EMPLEADO'] },
   { href: '/productos', label: 'Productos', icon: Package, roles: ['ADMIN'] },
   { href: '/reportes', label: 'Reportes', icon: BarChart3, roles: ['ADMIN'] },
@@ -45,7 +47,7 @@ export function MobileSidebar() {
             <p className="text-xs text-slate-400">Grifo Mainique E.I.R.L.</p>
           </div>
         </div>
-        <nav className="px-3 py-4 space-y-1">
+        <nav className="px-3 py-4 space-y-1 overflow-y-auto max-h-[calc(100dvh-80px)]">
           {filtered.map((item) => {
             const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href))
             return (

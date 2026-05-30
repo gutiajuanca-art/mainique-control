@@ -98,24 +98,22 @@ export default function CreditosPage() {
                   const isOverdue = credit.status !== 'PAGADO'
                     && credit.promisedPaymentDate
                     && new Date(credit.promisedPaymentDate) < new Date()
-                  const waMsg = credit.client.phone
-                    ? `https://wa.me/51${credit.client.phone.replace(/\D/g, '')}?text=${encodeURIComponent(
-                        `Estimado/a ${credit.client.name}, le recordamos que tiene un saldo pendiente de ${fmt(credit.pendingAmount)} en Grifo Mainique. Por favor comuníquese con nosotros. Gracias.`
+
+                  const phone = credit.client.phone?.replace(/\D/g, '')
+                  const duePart = credit.promisedPaymentDate
+                    ? ` Su fecha de pago acordada es el ${format(new Date(credit.promisedPaymentDate), 'dd/MM/yyyy')}.`
+                    : ''
+                  const waMsg = phone
+                    ? `https://wa.me/51${phone}?text=${encodeURIComponent(
+                        `Hola ${credit.client.name}, le recordamos que tiene un saldo pendiente de ${fmt(credit.pendingAmount)} en Grifo Mainique E.I.R.L.${duePart} Para cualquier consulta comuníquese al +51 941913091. Gracias.`
                       )}`
                     : null
+
                   return (
                   <tr key={credit.id} className={`border-b last:border-0 ${isOverdue ? 'bg-red-50 hover:bg-red-100' : 'hover:bg-muted/30'}`}>
                     <td className="py-3 pr-4">
                       <div className={`font-medium ${isOverdue ? 'text-red-700' : ''}`}>{credit.client.name}</div>
-                      <div className="text-xs text-muted-foreground flex items-center gap-1">
-                        {credit.client.phone ?? ''}
-                        {waMsg && (
-                          <a href={waMsg} target="_blank" rel="noreferrer"
-                            className="text-green-600 hover:text-green-700 ml-1" title="Enviar WhatsApp">
-                            <MessageCircle className="h-3 w-3 inline" />
-                          </a>
-                        )}
-                      </div>
+                      <div className="text-xs text-muted-foreground">{credit.client.phone ?? <span className="italic">sin teléfono</span>}</div>
                     </td>
                     <td className="py-3 pr-4 text-muted-foreground">{format(new Date(credit.creditDate), 'dd/MM/yyyy')}</td>
                     <td className={`py-3 pr-4 font-medium ${isOverdue ? 'text-red-600' : 'text-muted-foreground'}`}>
@@ -127,17 +125,23 @@ export default function CreditosPage() {
                     <td className={`py-3 pr-4 text-right font-semibold ${isOverdue ? 'text-red-700' : ''}`}>{fmt(credit.pendingAmount)}</td>
                     <td className="py-3 pr-4"><CreditStatusBadge status={credit.status} /></td>
                     <td className="py-3">
-                      {credit.status !== 'PAGADO' && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 text-xs"
-                          onClick={() => setSelected(credit)}
-                        >
-                          <DollarSign className="h-3 w-3 mr-1" />
-                          Pagar
-                        </Button>
-                      )}
+                      <div className="flex items-center gap-1.5">
+                        {credit.status !== 'PAGADO' && (
+                          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setSelected(credit)}>
+                            <DollarSign className="h-3 w-3 mr-1" />
+                            Pagar
+                          </Button>
+                        )}
+                        {credit.status !== 'PAGADO' && waMsg && (
+                          <a href={waMsg} target="_blank" rel="noreferrer">
+                            <Button variant="outline" size="sm"
+                              className="h-7 text-xs text-green-700 border-green-300 hover:bg-green-50 hover:text-green-800">
+                              <MessageCircle className="h-3 w-3 mr-1" />
+                              Recordar
+                            </Button>
+                          </a>
+                        )}
+                      </div>
                     </td>
                   </tr>
                   )

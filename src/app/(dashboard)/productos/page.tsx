@@ -196,7 +196,14 @@ function ProductTable({ products, onToggle, onEdit, onDelete, showStock = false 
             {showStock && (
               <td className="py-3 pr-4 text-right">
                 {p.stockQty != null
-                  ? <span className={cn('font-semibold', p.stockQty <= 0 && 'text-red-500')}>{p.stockQty}</span>
+                  ? <span className={cn('font-semibold',
+                      p.stockQty <= 0 ? 'text-red-600' :
+                      p.stockQty < 3 ? 'text-orange-600' : ''
+                    )}>
+                      {p.stockQty}
+                      {p.stockQty < 3 && p.stockQty > 0 && <span className="ml-1 text-xs">⚠</span>}
+                      {p.stockQty <= 0 && <span className="ml-1 text-xs">✖</span>}
+                    </span>
                   : <span className="text-muted-foreground text-xs">—</span>}
               </td>
             )}
@@ -329,6 +336,15 @@ function NewProductDialog({ onClose, onSuccess }: { onClose: () => void; onSucce
               {...register('price', { valueAsNumber: true })} placeholder="14.50" />
             {errors.price && <p className="text-xs text-red-500">{errors.price.message}</p>}
           </div>
+
+          {productType !== 'COMBUSTIBLE' && (
+            <div className="space-y-2">
+              <Label>Stock inicial</Label>
+              <Input type="number" step="1" min="0"
+                onKeyDown={(e) => ['e','E','+','-'].includes(e.key) && e.preventDefault()}
+                {...register('stockQty', { valueAsNumber: true })} placeholder="0" />
+            </div>
+          )}
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>

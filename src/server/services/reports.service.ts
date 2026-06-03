@@ -308,6 +308,12 @@ async function computeDashboard(date: string) {
     }),
   ])
 
+  const lowStockProducts = await prisma.product.findMany({
+    where: { type: { not: 'COMBUSTIBLE' }, isActive: true, stockQty: { lt: 3, not: null } },
+    select: { id: true, name: true, stockQty: true, unit: true },
+    orderBy: { stockQty: 'asc' },
+  })
+
   const [todayCash, todayTransfers, todayCreditPayments, monthCreditPaymentsDash] = await Promise.all([
     prisma.sale.aggregate({
       where: { date: { gte: startOfDay, lte: endOfDay }, status: 'ACTIVA', paymentMethod: 'EFECTIVO' },
@@ -350,5 +356,11 @@ async function computeDashboard(date: string) {
     pendingPurchaseOrdersCount: pendingPurchaseOrders._count,
     recentSales,
     recentPayments,
+    lowStockProducts: lowStockProducts.map(p => ({
+      id: p.id,
+      name: p.name,
+      stockQty: parseFloat((p.stockQty ?? 0).toString()),
+      unit: p.unit,
+    })),
   }
 }

@@ -20,7 +20,6 @@ type InputMode = 'soles' | 'gallons'
 
 interface Product { id: string; name: string; type: string; unit: string; price: number; fuelCategory: string | null }
 
-// One row in the fuel section — fuelCat='' means not yet selected
 interface FuelItem {
   fuelCat: string
   inputMode: InputMode
@@ -62,14 +61,6 @@ function blockLetterKeys(e: React.KeyboardEvent<HTMLInputElement>) {
   if (['e', 'E', '+', '-'].includes(e.key)) e.preventDefault()
 }
 
-function todayMinLocal() {
-  const now = new Date()
-  const y = now.getFullYear()
-  const m = String(now.getMonth() + 1).padStart(2, '0')
-  const d = String(now.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}T00:00`
-}
-
 function nowDatetimeLocal() {
   const now = new Date()
   const offset = now.getTimezoneOffset() * 60000
@@ -83,14 +74,13 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
   const [loading, setLoading] = useState(false)
   const [paymentType, setPaymentType] = useState<PaymentType>('COMPLETO')
   const [cashMethod, setCashMethod] = useState<CashMethod>('EFECTIVO')
+  const [discount, setDiscount] = useState(0)
+  // Checkbox: registrar cliente incluso en pago COMPLETO
+  const [registerClientOnComplete, setRegisterClientOnComplete] = useState(false)
 
-  // One row per fuel entry — combobox to pick the type
   const [fuelItems, setFuelItems] = useState<FuelItem[]>([EMPTY_FUEL_ITEM()])
-
-  // Non-combustible product items
   const [productItems, setProductItems] = useState<ProductItem[]>([])
 
-  // Map fuelCategory → Product (only combustibles that have a category set)
   const fuelProductMap: Record<string, Product> = {}
   for (const p of products) {
     if (p.type === 'COMBUSTIBLE' && p.fuelCategory) {
@@ -98,7 +88,6 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
     }
   }
   const availableFuelCats = Object.keys(fuelProductMap)
-
   const nonFuelProducts = products.filter(p => p.type !== 'COMBUSTIBLE')
 
   const { register, control, handleSubmit, watch, formState: { errors } } = useForm<CreateSaleInput>({
@@ -119,23 +108,22 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
     fetch('/api/products?active=true')
       .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() })
       .then((data: Product[]) => {
-        // Prisma serializes Decimal as string — normalize to number
         setProducts(data.map(p => ({ ...p, price: parseFloat(String(p.price)) })))
       })
       .catch(() => {})
   }, [open])
 
-  // Reset on close
   useEffect(() => {
     if (!open) {
       setFuelItems([EMPTY_FUEL_ITEM()])
       setProductItems([])
       setPaymentType('COMPLETO')
       setCashMethod('EFECTIVO')
+      setDiscount(0)
+      setRegisterClientOnComplete(false)
     }
   }, [open])
 
-  // ── Fuel helpers ──
   const updateFuelItem = (idx: number, patch: Partial<FuelItem>) => {
     setFuelItems(prev => prev.map((item, i) => i === idx ? { ...item, ...patch } : item))
   }
@@ -151,25 +139,18 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
   const switchFuelMode = (idx: number, newMode: InputMode) => {
     setFuelItems(prev => prev.map((item, i) => {
       if (i !== idx) return item
-      let newVal = item.inputValue
-      if (newMode === 'gallons') {
-        newVal = item.unitPrice > 0 && item.inputValue > 0
-          ? parseFloat((item.inputValue / item.unitPrice).toFixed(3)) : 1
-      } else {
-        newVal = item.unitPrice > 0 && item.inputValue > 0
-          ? parseFloat((item.inputValue * item.unitPrice).toFixed(2)) : 0
-      }
-      return { ...item, inputMode: newMode, inputValue: newVal }
+      // BUG FIX: al cambiar a soles, resetear a 0 para que el empleado ingrese el monto
+      // al cambiar a galones, resetear a 0 también para que ingrese galones
+      return { ...item, inputMode: newMode, inputValue: 0 }
     }))
   }
 
-  // ── Product helpers ──
   const addProductItem = () => setProductItems(prev => [...prev, { productId: '', inputValue: 1, unitPrice: 0 }])
   const removeProductItem = (idx: number) => setProductItems(prev => prev.filter((_, i) => i !== idx))
   const updateProductItem = (idx: number, patch: Partial<ProductItem>) =>
     setProductItems(prev => prev.map((item, i) => i === idx ? { ...item, ...patch } : item))
 
-  // ── Totals ──
+  // Totales
   const fuelTotal = fuelItems.reduce((sum, e) => {
     if (!e.fuelCat || !e.inputValue) return sum
     return sum + (e.inputMode === 'gallons' ? e.inputValue * e.unitPrice : e.inputValue)
@@ -180,10 +161,11 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
     return sum + item.inputValue * item.unitPrice
   }, 0)
 
-  const total = fuelTotal + productTotal
+  const subtotal = fuelTotal + productTotal
+  const total = Math.max(0, subtotal - discount)
   const pendingAfterAdvance = Math.max(0, total - (advancePayment || 0))
 
-  const needsClient = paymentType !== 'COMPLETO'
+  const needsClient = paymentType !== 'COMPLETO' || registerClientOnComplete
   const isDebt = paymentType === 'CON_DEUDA'
   const isFiado = paymentType === 'CREDITO'
   const isOrder = paymentType === 'ORDEN_COMPRA'
@@ -238,6 +220,7 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
           ...formData,
           items,
           paymentMethod,
+          discount,
           clientId: undefined,
           clientData: needsClient ? formData.clientData : undefined,
           advancePayment: isDebt ? (formData.advancePayment ?? 0) : 0,
@@ -248,6 +231,15 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
         const err = await res.json()
         toast.error(err.error ?? 'Error al registrar la venta')
         return
+      }
+      const result = await res.json()
+      if (result.lowStockProducts?.length > 0) {
+        for (const p of result.lowStockProducts) {
+          toast.warning(
+            `Stock bajo: ${p.name} — quedan ${p.stockQty} ${p.unit.toLowerCase()}s`,
+            { duration: 6000 }
+          )
+        }
       }
       onSuccess()
     } finally {
@@ -270,7 +262,7 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
           {/* Fecha */}
           <div className="space-y-1">
             <Label className="text-xs">Fecha y hora</Label>
-            <Input type="datetime-local" min={todayMinLocal()} {...register('date')} />
+            <Input type="datetime-local" {...register('date')} />
           </div>
 
           {/* ── Sección Gasolinas ── */}
@@ -283,11 +275,13 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
             {fuelItems.map((item, idx) => {
               const fp = fuelProductMap[item.fuelCat] ?? null
               const selected = !!item.fuelCat && !!fp
-              const subtotal = selected
+              const subtotalItem = selected
                 ? (item.inputMode === 'gallons' ? item.inputValue * item.unitPrice : item.inputValue)
                 : 0
+              const gallonsEquiv = selected && item.inputMode === 'soles' && item.unitPrice > 0
+                ? item.inputValue / item.unitPrice
+                : null
 
-              // Fuel categories already used by other rows (to avoid duplicates)
               const usedCats = fuelItems.filter((_, i) => i !== idx).map(f => f.fuelCat)
 
               return (
@@ -295,7 +289,6 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
                   'border rounded-lg p-3 space-y-3 transition-colors',
                   selected ? 'border-blue-300 bg-blue-50/50' : 'border-border'
                 )}>
-                  {/* Row header: combobox + clear/remove */}
                   <div className="flex items-center gap-2">
                     <Select value={item.fuelCat || ''} onValueChange={v => { if (v) selectFuelCat(idx, v) }}>
                       <SelectTrigger className="flex-1">
@@ -315,7 +308,6 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
                           ))}
                       </SelectContent>
                     </Select>
-                    {/* Clear selection (X) when a fuel is chosen */}
                     {item.fuelCat && (
                       <Button type="button" variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground hover:text-foreground shrink-0"
                         title="Cancelar selección"
@@ -323,7 +315,6 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     )}
-                    {/* Remove entire row when multiple rows and no fuel selected */}
                     {!item.fuelCat && fuelItems.length > 1 && (
                       <Button type="button" variant="ghost" size="icon" className="h-9 w-9 text-red-400 hover:text-red-600 hover:bg-red-50 shrink-0"
                         onClick={() => setFuelItems(prev => prev.filter((_, i) => i !== idx))}>
@@ -332,10 +323,8 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
                     )}
                   </div>
 
-                  {/* Expanded fields — only when a fuel is selected */}
                   {selected && (
                     <div className="space-y-3">
-                      {/* Mode + price/gal (if gallons) */}
                       <div className={cn('grid gap-3', item.inputMode === 'gallons' ? 'grid-cols-2' : 'grid-cols-1')}>
                         {item.inputMode === 'gallons' && (
                           <div className="space-y-1">
@@ -359,7 +348,6 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
                         </div>
                       </div>
 
-                      {/* Amount + subtotal */}
                       <div className="flex items-end gap-3">
                         <div className="flex-1 space-y-1">
                           <Label className="text-xs text-muted-foreground">
@@ -368,17 +356,20 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
                           <Input
                             type="number"
                             step={item.inputMode === 'gallons' ? '0.001' : '0.01'}
-                            min={item.inputMode === 'gallons' ? '0.001' : '0'}
+                            min="0"
                             onKeyDown={blockLetterKeys}
                             value={item.inputValue || ''}
                             onChange={e => updateFuelItem(idx, { inputValue: parseFloat(e.target.value) || 0 })}
                           />
                         </div>
-                        <div className="text-right pb-1 min-w-[110px]">
+                        <div className="text-right pb-1 min-w-[120px]">
                           <p className="text-xs text-muted-foreground">Subtotal</p>
-                          <p className="font-semibold text-sm text-blue-700">S/ {subtotal.toFixed(2)}</p>
-                          {item.inputMode === 'soles' && item.unitPrice > 0 && item.inputValue > 0 && (
-                            <p className="text-xs text-muted-foreground">{(item.inputValue / item.unitPrice).toFixed(3)} gal</p>
+                          <p className="font-semibold text-sm text-blue-700">S/ {subtotalItem.toFixed(2)}</p>
+                          {/* En modo soles: mostrar galones equivalentes grande y visible */}
+                          {gallonsEquiv !== null && item.inputValue > 0 && (
+                            <p className="text-base font-bold text-orange-600 mt-0.5">
+                              {gallonsEquiv.toFixed(2)} gal
+                            </p>
                           )}
                           {item.inputMode === 'gallons' && item.inputValue > 0 && (
                             <p className="text-xs text-muted-foreground">{item.inputValue.toFixed(3)} gal</p>
@@ -391,7 +382,6 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
               )
             })}
 
-            {/* Add another fuel row — only if there are available categories left */}
             {fuelItems.filter(f => f.fuelCat).length < availableFuelCats.length && (
               <Button type="button" variant="outline" size="sm"
                 onClick={() => setFuelItems(prev => [...prev, EMPTY_FUEL_ITEM()])}>
@@ -411,7 +401,7 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
 
             {productItems.map((item, idx) => {
               const prod = nonFuelProducts.find(p => p.id === item.productId)
-              const subtotal = (item.inputValue || 0) * (item.unitPrice || 0)
+              const subtotalItem = (item.inputValue || 0) * (item.unitPrice || 0)
 
               return (
                 <div key={idx} className="border rounded-lg p-3 space-y-3">
@@ -445,7 +435,7 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
                     </div>
                     <div className="text-right pb-1">
                       <p className="text-xs text-muted-foreground">Subtotal</p>
-                      <p className="font-semibold text-sm text-green-700">S/ {subtotal.toFixed(2)}</p>
+                      <p className="font-semibold text-sm text-green-700">S/ {subtotalItem.toFixed(2)}</p>
                     </div>
                   </div>
 
@@ -461,6 +451,26 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
             </Button>
           </div>
 
+          {/* Descuento */}
+          <div className="flex items-end gap-3">
+            <div className="space-y-1 flex-1">
+              <Label className="text-xs text-muted-foreground">Descuento (S/)</Label>
+              <Input
+                type="number" step="0.01" min="0"
+                onKeyDown={blockLetterKeys}
+                value={discount || ''}
+                placeholder="0.00"
+                onChange={e => setDiscount(parseFloat(e.target.value) || 0)}
+              />
+            </div>
+            {discount > 0 && (
+              <div className="text-right pb-1 min-w-[110px]">
+                <p className="text-xs text-muted-foreground">Subtotal sin desc.</p>
+                <p className="text-sm text-muted-foreground line-through">S/ {subtotal.toFixed(2)}</p>
+              </div>
+            )}
+          </div>
+
           {/* Total */}
           <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 flex items-center justify-between">
             <span className="text-sm text-blue-600 font-medium">Total a cobrar</span>
@@ -472,7 +482,7 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
           {/* Tipo de pago */}
           <div className="space-y-2">
             <Label className="text-sm font-semibold">Tipo de pago</Label>
-            <Select value={paymentType} onValueChange={v => setPaymentType(v as PaymentType)}>
+            <Select value={paymentType} onValueChange={v => { setPaymentType(v as PaymentType); setRegisterClientOnComplete(false) }}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
@@ -482,24 +492,36 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
             </Select>
           </div>
 
-          {/* Forma de cobro */}
+          {/* Forma de cobro + opción registrar cliente */}
           {paymentType === 'COMPLETO' && (
-            <div className="space-y-2">
-              <Label className="text-sm">Forma de cobro</Label>
-              <div className="flex flex-wrap gap-2">
-                {CASH_METHODS.map(m => (
-                  <button key={m.value} type="button" onClick={() => setCashMethod(m.value)}
-                    className={cn(
-                      'px-3 py-1.5 rounded-md border text-sm transition-colors',
-                      cashMethod === m.value
-                        ? 'border-green-500 bg-green-100 text-green-800 font-medium'
-                        : 'border-border hover:bg-muted/50'
-                    )}>
-                    {m.label}
-                  </button>
-                ))}
+            <>
+              <div className="space-y-2">
+                <Label className="text-sm">Forma de cobro</Label>
+                <div className="flex flex-wrap gap-2">
+                  {CASH_METHODS.map(m => (
+                    <button key={m.value} type="button" onClick={() => setCashMethod(m.value)}
+                      className={cn(
+                        'px-3 py-1.5 rounded-md border text-sm transition-colors',
+                        cashMethod === m.value
+                          ? 'border-green-500 bg-green-100 text-green-800 font-medium'
+                          : 'border-border hover:bg-muted/50'
+                      )}>
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+              {/* Checkbox registrar cliente */}
+              <label className="flex items-center gap-2 cursor-pointer select-none w-fit">
+                <input
+                  type="checkbox"
+                  checked={registerClientOnComplete}
+                  onChange={e => setRegisterClientOnComplete(e.target.checked)}
+                  className="h-4 w-4 rounded border-border"
+                />
+                <span className="text-sm text-muted-foreground">Registrar cliente</span>
+              </label>
+            </>
           )}
 
           {/* Datos del cliente */}

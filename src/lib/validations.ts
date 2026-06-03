@@ -51,6 +51,7 @@ export const createProductSchema = z.object({
   price: z.number().positive('El precio debe ser mayor a 0'),
   category: z.enum(PRODUCT_CATEGORIES).optional().nullable(),
   fuelCategory: z.enum(['REGULAR', 'PREMIUM', 'DIESEL']).optional().nullable(),
+  stockQty: z.number().min(0).optional().nullable(),
 })
 
 export const updateProductSchema = z.object({
@@ -86,6 +87,7 @@ export const createSaleSchema = z.object({
   clientId: z.string().optional().or(z.literal('')),
   observation: z.string().max(500).optional().or(z.literal('')),
   items: z.array(saleItemSchema).min(1, 'Agrega al menos un producto'),
+  discount: z.number().min(0).optional(),
   promisedPaymentDate: z.string().optional(),
   creditNotes: z.string().max(500).optional().or(z.literal('')),
   institutionName: z.string().optional().or(z.literal('')),
@@ -95,6 +97,7 @@ export const createSaleSchema = z.object({
   advancePayment: z.number().min(0).optional(),
   advancePaymentMethod: z.enum(['EFECTIVO', 'YAPE', 'BCP', 'BBVA', 'BANCO_NACION', 'OTROS']).optional(),
   clientData: inlineClientSchema.optional(),
+  registerClient: z.boolean().optional(),
 })
 
 export const voidSaleSchema = z.object({

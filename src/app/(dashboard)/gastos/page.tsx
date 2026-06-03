@@ -298,7 +298,7 @@ function NewExpenseDialog({ onClose, onSuccess }: { onClose: () => void; onSucce
 
           <div className="space-y-2">
             <Label>Fecha y hora *</Label>
-            <Input type="datetime-local" min={new Date().toISOString().split('T')[0] + 'T00:00'} {...register('date')} />
+            <Input type="datetime-local" {...register('date')} />
           </div>
 
           <div className="space-y-2">

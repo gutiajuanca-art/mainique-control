@@ -151,6 +151,7 @@ model Sale {
   date           DateTime      @default(now())
   paymentMethod  PaymentMethod
   totalSoles     Decimal       @db.Decimal(10, 2)
+  discount       Decimal       @default(0) @db.Decimal(10, 2)
   status         SaleStatus    @default(ACTIVA)
   voidReason     String?
   voidedAt       DateTime?
@@ -184,6 +185,7 @@ model SaleItem {
   gallons   Decimal? @db.Decimal(10, 4)
   unitPrice Decimal  @db.Decimal(10, 2)
   subtotal  Decimal  @db.Decimal(10, 2)
+  inputMode String   @default("gallons")
   createdAt DateTime @default(now())
 
   sale    Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)

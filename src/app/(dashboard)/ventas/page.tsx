@@ -3,14 +3,14 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useSession } from 'next-auth/react'
 import { format } from 'date-fns'
-import { es } from 'date-fns/locale'
-import { Plus, Search, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw, RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Label } from '@/components/ui/label'
 import { SaleStatusBadge, PaymentMethodBadge } from '@/components/dashboard/credit-status-badge'
 import { NewSaleDialog } from '@/components/forms/new-sale-dialog'
 import { VoidSaleDialog } from '@/components/forms/void-sale-dialog'
@@ -20,16 +20,31 @@ import type { UserRole } from '@prisma/client'
 const fmt = (n: number) =>
   new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(n)
 
+function todayStr() {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
+interface SaleItem {
+  product: { name: string; type: string }
+  quantity: number
+  gallons: number | null
+  unitPrice: number
+  subtotal: number
+  inputMode: string
+}
+
 interface Sale {
   id: string
   date: string
   paymentMethod: string
   totalSoles: number
+  discount: number
   status: 'ACTIVA' | 'ANULADA'
   voidReason?: string
   client: { id: string; name: string } | null
   createdBy: { id: string; name: string }
-  items: Array<{ product: { name: string; type: string }; quantity: number; gallons: number | null; unitPrice: number; subtotal: number }>
+  items: SaleItem[]
 }
 
 export default function VentasPage() {
@@ -40,8 +55,11 @@ export default function VentasPage() {
   const [page, setPage] = useState(1)
   const [statusFilter, setStatusFilter] = useState('all')
   const [methodFilter, setMethodFilter] = useState('all')
+  const [startDate, setStartDate] = useState(todayStr())
+  const [endDate, setEndDate] = useState(todayStr())
   const [showNewSale, setShowNewSale] = useState(false)
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null)
+  const [unvoidingId, setUnvoidingId] = useState<string | null>(null)
 
   const role = (session?.user?.role ?? 'EMPLEADO') as UserRole
 
@@ -50,13 +68,15 @@ export default function VentasPage() {
     const params = new URLSearchParams({ page: page.toString(), pageSize: '20' })
     if (statusFilter !== 'all') params.set('status', statusFilter)
     if (methodFilter !== 'all') params.set('paymentMethod', methodFilter)
+    if (startDate) params.set('startDate', startDate)
+    if (endDate) params.set('endDate', endDate)
 
     const res = await fetch(`/api/sales?${params}`)
     const data = await res.json()
     setSales(data.sales ?? [])
     setTotal(data.total ?? 0)
     setLoading(false)
-  }, [page, statusFilter, methodFilter])
+  }, [page, statusFilter, methodFilter, startDate, endDate])
 
   useEffect(() => { fetchSales() }, [fetchSales])
 
@@ -64,6 +84,22 @@ export default function VentasPage() {
     setSelectedSale(null)
     fetchSales()
     toast.success('Venta anulada correctamente')
+  }
+
+  const handleUnvoid = async (sale: Sale) => {
+    setUnvoidingId(sale.id)
+    try {
+      const res = await fetch(`/api/sales/${sale.id}/unvoid`, { method: 'POST' })
+      if (!res.ok) {
+        const err = await res.json()
+        toast.error(err.error ?? 'No se pudo revertir la anulación')
+        return
+      }
+      toast.success('Anulación revertida — venta activa nuevamente')
+      fetchSales()
+    } finally {
+      setUnvoidingId(null)
+    }
   }
 
   return (
@@ -83,8 +119,17 @@ export default function VentasPage() {
 
       <Card>
         <CardHeader className="pb-3">
-          <div className="flex flex-wrap gap-3">
-            <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? 'all')}>
+          <div className="flex flex-wrap gap-3 items-end">
+            {/* Filtros de fecha */}
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground">Desde</Label>
+              <Input type="date" value={startDate} onChange={e => { setStartDate(e.target.value); setPage(1) }} className="w-36" />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground">Hasta</Label>
+              <Input type="date" value={endDate} onChange={e => { setEndDate(e.target.value); setPage(1) }} className="w-36" />
+            </div>
+            <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v ?? 'all'); setPage(1) }}>
               <SelectTrigger className="w-36">
                 <SelectValue placeholder="Estado" />
               </SelectTrigger>
@@ -94,7 +139,7 @@ export default function VentasPage() {
                 <SelectItem value="ANULADA">Anuladas</SelectItem>
               </SelectContent>
             </Select>
-            <Select value={methodFilter} onValueChange={(v) => setMethodFilter(v ?? 'all')}>
+            <Select value={methodFilter} onValueChange={(v) => { setMethodFilter(v ?? 'all'); setPage(1) }}>
               <SelectTrigger className="w-44">
                 <SelectValue placeholder="Forma de pago" />
               </SelectTrigger>
@@ -125,7 +170,7 @@ export default function VentasPage() {
                 <thead>
                   <tr className="border-b text-muted-foreground text-left">
                     <th className="py-3 pr-4 font-medium">Fecha/Hora</th>
-                    <th className="py-3 pr-4 font-medium">Productos</th>
+                    <th className="py-3 pr-4 font-medium">Detalle</th>
                     <th className="py-3 pr-4 font-medium">Cliente</th>
                     <th className="py-3 pr-4 font-medium">Forma de Pago</th>
                     <th className="py-3 pr-4 font-medium text-right">Total</th>
@@ -138,31 +183,64 @@ export default function VentasPage() {
                     <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">No hay ventas registradas</td></tr>
                   ) : sales.map((sale) => (
                     <tr key={sale.id} className="border-b last:border-0 hover:bg-muted/30">
-                      <td className="py-3 pr-4">
+                      <td className="py-3 pr-4 align-top">
                         <div>{format(new Date(sale.date), 'dd/MM/yyyy')}</div>
                         <div className="text-muted-foreground text-xs">{format(new Date(sale.date), 'HH:mm')}</div>
+                        <div className="text-xs text-muted-foreground mt-0.5">{sale.createdBy.name}</div>
                       </td>
-                      <td className="py-3 pr-4">
-                        <div className="max-w-48 truncate">
-                          {sale.items.map((i) => i.product.name).join(', ')}
-                        </div>
-                        <div className="text-xs text-muted-foreground">{sale.createdBy.name}</div>
-                      </td>
-                      <td className="py-3 pr-4">{sale.client?.name ?? <span className="text-muted-foreground">—</span>}</td>
-                      <td className="py-3 pr-4"><PaymentMethodBadge method={sale.paymentMethod} /></td>
-                      <td className="py-3 pr-4 text-right font-semibold">{fmt(sale.totalSoles)}</td>
-                      <td className="py-3 pr-4"><SaleStatusBadge status={sale.status} /></td>
-                      <td className="py-3">
-                        {sale.status === 'ACTIVA' && can(role, 'sales:void') && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-red-600 hover:text-red-700 hover:bg-red-50 h-7"
-                            onClick={() => setSelectedSale(sale)}
-                          >
-                            Anular
-                          </Button>
+                      <td className="py-3 pr-4 align-top max-w-[220px]">
+                        {sale.items.map((item, i) => (
+                          <div key={i} className="text-xs leading-snug">
+                            <span className="font-medium">{item.product.name}</span>
+                            {item.product.type === 'COMBUSTIBLE' ? (
+                              item.inputMode === 'soles'
+                                ? <span className="text-blue-600"> · S/ {Number(item.subtotal).toFixed(2)} ({(Number(item.gallons ?? item.quantity)).toFixed(2)} gal)</span>
+                                : <span className="text-blue-600"> · {Number(item.quantity).toFixed(2)} gal (S/ {Number(item.subtotal).toFixed(2)})</span>
+                            ) : (
+                              <span className="text-green-600"> · {Number(item.quantity).toFixed(0)} × S/ {Number(item.unitPrice).toFixed(2)}</span>
+                            )}
+                          </div>
+                        ))}
+                        {Number(sale.discount) > 0 && (
+                          <div className="text-xs text-orange-600 mt-0.5">Descuento: −S/ {Number(sale.discount).toFixed(2)}</div>
                         )}
+                      </td>
+                      <td className="py-3 pr-4 align-top">{sale.client?.name ?? <span className="text-muted-foreground">—</span>}</td>
+                      <td className="py-3 pr-4 align-top"><PaymentMethodBadge method={sale.paymentMethod} /></td>
+                      <td className="py-3 pr-4 align-top text-right font-semibold">{fmt(sale.totalSoles)}</td>
+                      <td className="py-3 pr-4 align-top">
+                        <SaleStatusBadge status={sale.status} />
+                        {sale.status === 'ANULADA' && sale.voidReason && (
+                          <div className="text-xs text-muted-foreground mt-0.5 max-w-[120px] truncate" title={sale.voidReason}>
+                            {sale.voidReason}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3 align-top">
+                        <div className="flex flex-col gap-1">
+                          {sale.status === 'ACTIVA' && can(role, 'sales:void') && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-red-600 hover:text-red-700 hover:bg-red-50 h-7"
+                              onClick={() => setSelectedSale(sale)}
+                            >
+                              Anular
+                            </Button>
+                          )}
+                          {sale.status === 'ANULADA' && can(role, 'sales:void') && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-green-600 hover:text-green-700 hover:bg-green-50 h-7"
+                              disabled={unvoidingId === sale.id}
+                              onClick={() => handleUnvoid(sale)}
+                            >
+                              <RotateCcw className="h-3 w-3 mr-1" />
+                              Revertir
+                            </Button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -171,7 +249,6 @@ export default function VentasPage() {
             </div>
           )}
 
-          {/* Pagination */}
           {total > 20 && (
             <div className="flex items-center justify-between mt-4">
               <p className="text-sm text-muted-foreground">

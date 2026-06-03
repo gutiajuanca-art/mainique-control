@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { format } from 'date-fns'
-import { es } from 'date-fns/locale'
-import { Download, Calendar, BarChart3 } from 'lucide-react'
+import { Download, BarChart3 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -11,8 +10,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/utils'
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell
 } from 'recharts'
 
 const fmt = (n: number) => new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(n)
@@ -34,6 +34,26 @@ interface MonthlyReport {
   totalCreditsMorosos: number; dailyBreakdown: Array<{ date: string; total: number; salesCount: number }>
 }
 
+interface SaleItem {
+  product: { name: string; type: string }
+  quantity: number; gallons: number | null; unitPrice: number; subtotal: number; inputMode: string
+}
+interface Sale {
+  id: string; date: string; paymentMethod: string; totalSoles: number; discount: number
+  status: string; client: { name: string } | null; createdBy: { name: string }; items: SaleItem[]
+}
+
+const METHOD_FILTER_OPTIONS = [
+  { value: 'all', label: 'Todos' },
+  { value: 'EFECTIVO', label: 'Efectivo' },
+  { value: 'YAPE', label: 'Yape' },
+  { value: 'BCP', label: 'BCP' },
+  { value: 'BBVA', label: 'BBVA' },
+  { value: 'BANCO_NACION', label: 'Banco Nación' },
+  { value: 'CREDITO', label: 'Crédito' },
+  { value: 'ORDEN_COMPRA', label: 'Orden Compra' },
+]
+
 export default function ReportesPage() {
   const [dailyDate, setDailyDate] = useState(new Date().toISOString().split('T')[0])
   const [monthYear, setMonthYear] = useState(new Date().getFullYear().toString())
@@ -42,6 +62,10 @@ export default function ReportesPage() {
   const [monthlyReport, setMonthlyReport] = useState<MonthlyReport | null>(null)
   const [dailyLoading, setDailyLoading] = useState(false)
   const [monthlyLoading, setMonthlyLoading] = useState(false)
+  // Filtro por tipo de pago para ver detalle de ventas
+  const [methodFilter, setMethodFilter] = useState('all')
+  const [filteredSales, setFilteredSales] = useState<Sale[]>([])
+  const [salesLoading, setSalesLoading] = useState(false)
 
   const fetchDaily = async () => {
     setDailyLoading(true)
@@ -57,8 +81,21 @@ export default function ReportesPage() {
     setMonthlyLoading(false)
   }
 
+  const fetchFilteredSales = async (date: string, method: string) => {
+    setSalesLoading(true)
+    const params = new URLSearchParams({ startDate: date, endDate: date, pageSize: '200', status: 'ACTIVA' })
+    if (method !== 'all') params.set('paymentMethod', method)
+    const res = await fetch(`/api/sales?${params}`)
+    if (res.ok) {
+      const data = await res.json()
+      setFilteredSales(data.sales ?? [])
+    }
+    setSalesLoading(false)
+  }
+
   useEffect(() => { fetchDaily() }, [dailyDate])
   useEffect(() => { fetchMonthly() }, [monthYear, monthMonth])
+  useEffect(() => { fetchFilteredSales(dailyDate, methodFilter) }, [dailyDate, methodFilter])
 
   const exportExcel = async (type: 'daily' | 'monthly') => {
     const params = type === 'daily'
@@ -204,6 +241,95 @@ export default function ReportesPage() {
                   </div>
                 </CardContent>
               </Card>
+
+              {/* Detalle de ventas con filtro por tipo de pago */}
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between flex-wrap gap-3">
+                    <CardTitle className="text-base">Ventas del día — detalle</CardTitle>
+                    <div className="flex flex-wrap gap-1.5">
+                      {METHOD_FILTER_OPTIONS.map(opt => (
+                        <button key={opt.value} type="button"
+                          onClick={() => setMethodFilter(opt.value)}
+                          className={cn(
+                            'px-2.5 py-1 rounded-md border text-xs transition-colors',
+                            methodFilter === opt.value
+                              ? 'border-blue-500 bg-blue-100 text-blue-800 font-medium'
+                              : 'border-border hover:bg-muted/50'
+                          )}>
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {salesLoading ? (
+                    <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-10" />)}</div>
+                  ) : filteredSales.length === 0 ? (
+                    <p className="text-sm text-muted-foreground py-4 text-center">Sin ventas para este filtro</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="border-b text-muted-foreground text-left">
+                            <th className="py-2 pr-3 font-medium">Hora</th>
+                            <th className="py-2 pr-3 font-medium">Detalle</th>
+                            <th className="py-2 pr-3 font-medium">Cliente</th>
+                            <th className="py-2 pr-3 font-medium">Pago</th>
+                            <th className="py-2 font-medium text-right">Total</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredSales.map(sale => (
+                            <tr key={sale.id} className="border-b last:border-0 hover:bg-muted/20">
+                              <td className="py-2 pr-3 align-top text-muted-foreground">
+                                {format(new Date(sale.date), 'HH:mm')}
+                              </td>
+                              <td className="py-2 pr-3 align-top max-w-[240px]">
+                                {sale.items.map((item, i) => (
+                                  <div key={i} className="leading-snug">
+                                    <span className="font-medium">{item.product.name}</span>
+                                    {item.product.type === 'COMBUSTIBLE' ? (
+                                      item.inputMode === 'soles'
+                                        ? <span className="text-blue-600"> · S/ {Number(item.subtotal).toFixed(2)} ({Number(item.gallons ?? item.quantity).toFixed(2)} gal)</span>
+                                        : <span className="text-blue-600"> · {Number(item.quantity).toFixed(2)} gal (S/ {Number(item.subtotal).toFixed(2)})</span>
+                                    ) : (
+                                      <span className="text-green-600"> · {Number(item.quantity).toFixed(0)} × S/ {Number(item.unitPrice).toFixed(2)}</span>
+                                    )}
+                                  </div>
+                                ))}
+                                {Number(sale.discount) > 0 && (
+                                  <div className="text-orange-600">Descuento: −S/ {Number(sale.discount).toFixed(2)}</div>
+                                )}
+                              </td>
+                              <td className="py-2 pr-3 align-top text-muted-foreground">
+                                {sale.client?.name ?? '—'}
+                              </td>
+                              <td className="py-2 pr-3 align-top">
+                                <span className="font-medium">{sale.paymentMethod.replace('_', ' ')}</span>
+                              </td>
+                              <td className="py-2 align-top text-right font-semibold">
+                                {fmt(sale.totalSoles)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot>
+                          <tr className="border-t font-semibold">
+                            <td colSpan={4} className="py-2 text-right text-muted-foreground pr-3">
+                              Total ({filteredSales.length} ventas):
+                            </td>
+                            <td className="py-2 text-right text-blue-700">
+                              {fmt(filteredSales.reduce((s, v) => s + Number(v.totalSoles), 0))}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
             </>
           ) : null}
         </TabsContent>
@@ -252,6 +378,23 @@ export default function ReportesPage() {
                   </Card>
                 ))}
               </div>
+
+              {/* Por forma de pago mensual */}
+              {monthlyReport.byMethod && Object.keys(monthlyReport.byMethod).length > 0 && (
+                <Card>
+                  <CardHeader><CardTitle className="text-base">Por Forma de Pago</CardTitle></CardHeader>
+                  <CardContent>
+                    <div className="flex flex-wrap gap-3">
+                      {Object.entries(monthlyReport.byMethod).map(([method, amount]) => (
+                        <div key={method} className="border rounded-lg px-4 py-2 text-center min-w-[100px]">
+                          <p className="text-xs text-muted-foreground">{method.replace('_', ' ')}</p>
+                          <p className="font-bold text-sm">{fmt(amount)}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
 
               <Card>
                 <CardHeader><CardTitle className="text-base">Ventas Diarias del Mes</CardTitle></CardHeader>

@@ -39,10 +39,13 @@ export async function createSale(input: CreateSaleInput, userId: string) {
       gallons: gallons !== null ? new Prisma.Decimal(gallons.toFixed(4)) : null,
       unitPrice: new Prisma.Decimal(item.unitPrice.toFixed(2)),
       subtotal: new Prisma.Decimal(subtotal.toFixed(2)),
+      inputMode: item.inputMode,
     }
   })
 
-  const totalSoles = items.reduce((s, i) => s.plus(i.subtotal), new Prisma.Decimal(0))
+  const subtotalSoles = items.reduce((s, i) => s.plus(i.subtotal), new Prisma.Decimal(0))
+  const discountAmount = new Prisma.Decimal((input.discount ?? 0).toFixed(2))
+  const totalSoles = subtotalSoles.minus(discountAmount).lessThan(0) ? new Prisma.Decimal(0) : subtotalSoles.minus(discountAmount)
 
   const sale = await prisma.$transaction(async (tx) => {
     // Resolve or auto-create client from inline form data
@@ -75,6 +78,7 @@ export async function createSale(input: CreateSaleInput, userId: string) {
         date: input.date ? new Date(input.date) : new Date(),
         paymentMethod: input.paymentMethod as PaymentMethod,
         totalSoles,
+        discount: discountAmount,
         clientId: resolvedClientId,
         createdById: userId,
         observation: input.observation || null,
@@ -181,7 +185,27 @@ export async function createSale(input: CreateSaleInput, userId: string) {
     newValues: { total: totalSoles.toString(), paymentMethod: input.paymentMethod },
   })
 
-  return sale
+  // Check for low stock on non-fuel products sold in this sale
+  const nonFuelProductIds = items
+    .map(i => productMap.get(i.productId))
+    .filter(p => p && p.type !== 'COMBUSTIBLE')
+    .map(p => p!.id)
+
+  const lowStockProducts = nonFuelProductIds.length > 0
+    ? await prisma.product.findMany({
+        where: { id: { in: nonFuelProductIds }, stockQty: { lt: 3 } },
+        select: { name: true, stockQty: true, unit: true },
+      })
+    : []
+
+  return {
+    ...sale,
+    lowStockProducts: lowStockProducts.map(p => ({
+      name: p.name,
+      stockQty: parseFloat((p.stockQty ?? 0).toString()),
+      unit: p.unit,
+    })),
+  }
 }
 
 export async function voidSale(saleId: string, reason: string, userId: string): Promise<void> {
@@ -217,6 +241,42 @@ export async function voidSale(saleId: string, reason: string, userId: string): 
     entityId: saleId,
     oldValues,
     newValues: { status: 'ANULADA', reason },
+  })
+}
+
+export async function unvoidSale(saleId: string, userId: string): Promise<void> {
+  const sale = await prisma.sale.findUnique({
+    where: { id: saleId },
+    include: { credit: true, dailyClosure: true },
+  })
+  if (!sale) throw new Error('Venta no encontrada')
+  if (sale.status !== SaleStatus.ANULADA) throw new Error('La venta no está anulada')
+  if (sale.dailyClosureId) throw new Error('No se puede revertir una venta de un día cerrado')
+
+  await prisma.$transaction(async (tx) => {
+    await tx.sale.update({
+      where: { id: saleId },
+      data: { status: SaleStatus.ACTIVA, voidReason: null, voidedAt: null },
+    })
+
+    if (sale.credit) {
+      const pending = sale.credit.originalAmount.minus(sale.credit.paidAmount)
+      const status = pending.lte(0) ? 'PAGADO' : sale.credit.paidAmount.gt(0) ? 'PARCIAL' : 'PENDIENTE'
+      await tx.credit.update({
+        where: { id: sale.credit.id },
+        data: { status: status as 'PAGADO' | 'PARCIAL' | 'PENDIENTE', pendingAmount: pending.lessThan(0) ? new Prisma.Decimal(0) : pending },
+      })
+    }
+  })
+
+  await invalidateSalesCaches(sale.date)
+  await createAuditLog({
+    userId,
+    action: 'STATUS_CHANGE',
+    entity: 'Sale',
+    entityId: saleId,
+    oldValues: { status: 'ANULADA' },
+    newValues: { status: 'ACTIVA', note: 'Anulación revertida' },
   })
 }
 

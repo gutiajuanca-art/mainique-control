@@ -7,7 +7,7 @@ import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import {
   DollarSign, TrendingUp, Wallet, CreditCard, AlertTriangle,
-  ShieldAlert, ClipboardList, ShoppingBag, Loader2
+  ShieldAlert, ClipboardList, ShoppingBag, PackageX
 } from 'lucide-react'
 import { StatCard } from '@/components/dashboard/stat-card'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -56,14 +56,10 @@ export default function DashboardPage() {
 
   const d = data as Record<string, number & { length?: number }> & {
     recentSales: Array<{
-      id: string
-      date: string
-      paymentMethod: string
-      totalSoles: number
-      status: 'ACTIVA' | 'ANULADA'
-      client: { name: string } | null
-      createdBy: { name: string }
+      id: string; date: string; paymentMethod: string; totalSoles: number
+      status: 'ACTIVA' | 'ANULADA'; client: { name: string } | null; createdBy: { name: string }
     }>
+    lowStockProducts: Array<{ id: string; name: string; stockQty: number; unit: string }>
   }
 
   return (
@@ -129,6 +125,27 @@ export default function DashboardPage() {
           variant="warning"
         />
       </div>
+
+      {/* Alerta stock bajo */}
+      {d?.lowStockProducts?.length > 0 && (
+        <Card className="border-orange-300 bg-orange-50">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base text-orange-800 flex items-center gap-2">
+              <PackageX className="h-4 w-4" />
+              Stock bajo — menos de 3 unidades
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap gap-2">
+              {d.lowStockProducts.map(p => (
+                <div key={p.id} className={`px-3 py-1.5 rounded-md border text-sm font-medium ${p.stockQty <= 0 ? 'border-red-400 bg-red-100 text-red-800' : 'border-orange-400 bg-orange-100 text-orange-800'}`}>
+                  {p.name} — <span className="font-bold">{p.stockQty} {p.unit.toLowerCase()}s</span>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Recent Sales */}
       <Card>

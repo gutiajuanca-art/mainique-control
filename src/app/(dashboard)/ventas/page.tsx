@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label'
 import { SaleStatusBadge, PaymentMethodBadge } from '@/components/dashboard/credit-status-badge'
 import { NewSaleDialog } from '@/components/forms/new-sale-dialog'
 import { VoidSaleDialog } from '@/components/forms/void-sale-dialog'
+import { LegacySaleDialog } from '@/components/forms/legacy-sale-dialog'
 import { can } from '@/lib/permissions'
 import type { UserRole } from '@prisma/client'
 
@@ -58,6 +59,7 @@ export default function VentasPage() {
   const [startDate, setStartDate] = useState(todayStr())
   const [endDate, setEndDate] = useState(todayStr())
   const [showNewSale, setShowNewSale] = useState(false)
+  const [showLegacySale, setShowLegacySale] = useState(false)
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null)
   const [unvoidingId, setUnvoidingId] = useState<string | null>(null)
 
@@ -109,12 +111,21 @@ export default function VentasPage() {
           <h1 className="text-2xl font-bold">Ventas</h1>
           <p className="text-muted-foreground text-sm">{total} registros</p>
         </div>
-        {can(role, 'sales:create') && (
-          <Button onClick={() => setShowNewSale(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            Nueva Venta
-          </Button>
-        )}
+        <div className="flex gap-2">
+          {can(role, 'sales:createLegacy') && (
+            <Button variant="outline" onClick={() => setShowLegacySale(true)}
+              className="border-amber-400 text-amber-700 hover:bg-amber-50">
+              <Plus className="mr-2 h-4 w-4" />
+              Venta Antigua
+            </Button>
+          )}
+          {can(role, 'sales:create') && (
+            <Button onClick={() => setShowNewSale(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              Nueva Venta
+            </Button>
+          )}
+        </div>
       </div>
 
       <Card>
@@ -272,6 +283,14 @@ export default function VentasPage() {
           open={showNewSale}
           onClose={() => setShowNewSale(false)}
           onSuccess={() => { setShowNewSale(false); fetchSales(); toast.success('Venta registrada') }}
+        />
+      )}
+
+      {showLegacySale && (
+        <LegacySaleDialog
+          open={showLegacySale}
+          onClose={() => setShowLegacySale(false)}
+          onSuccess={() => { setShowLegacySale(false); fetchSales(); toast.success('Venta antigua registrada') }}
         />
       )}
 

@@ -144,7 +144,8 @@ export async function createSale(input: CreateSaleInput, userId: string) {
       })
     }
 
-    // Deduct stock for each sold item
+    // Deduct stock for each sold item (skip for legacy/retroactive sales)
+    if (input.isLegacy) return newSale
     for (const computedItem of items) {
       const prod = productMap.get(computedItem.productId)
       if (!prod) continue

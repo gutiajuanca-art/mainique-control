@@ -34,15 +34,17 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const session = await auth()
   if (!session) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
-  if (!can(session.user.role as UserRole, 'sales:create')) {
-    return NextResponse.json({ error: 'Sin permisos' }, { status: 403 })
-  }
 
   let body: unknown
   try { body = await req.json() } catch { return NextResponse.json({ error: 'Body inválido' }, { status: 400 }) }
   const parsed = createSaleSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({ error: 'Datos inválidos', details: parsed.error.flatten() }, { status: 422 })
+  }
+
+  const requiredPermission = parsed.data.isLegacy ? 'sales:createLegacy' : 'sales:create'
+  if (!can(session.user.role as UserRole, requiredPermission)) {
+    return NextResponse.json({ error: 'Sin permisos' }, { status: 403 })
   }
 
   try {

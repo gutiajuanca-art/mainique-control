@@ -1,0 +1,580 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { useForm, Controller } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { toast } from 'sonner'
+import { Plus, Trash2, Loader2, Fuel, ShoppingBag, Clock } from 'lucide-react'
+import { createSaleSchema, CreateSaleInput } from '@/lib/validations'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Separator } from '@/components/ui/separator'
+import { cn } from '@/lib/utils'
+
+type PaymentType = 'COMPLETO' | 'CON_DEUDA' | 'CREDITO' | 'ORDEN_COMPRA'
+type CashMethod = 'EFECTIVO' | 'YAPE' | 'BCP' | 'BBVA' | 'BANCO_NACION' | 'OTROS'
+type InputMode = 'soles' | 'gallons'
+
+interface Product { id: string; name: string; type: string; unit: string; price: number; fuelCategory: string | null }
+
+interface FuelItem {
+  fuelCat: string
+  inputMode: InputMode
+  inputValue: number
+  unitPrice: number
+}
+
+interface ProductItem {
+  productId: string
+  inputValue: number
+  unitPrice: number
+}
+
+interface Props {
+  open: boolean
+  onClose: () => void
+  onSuccess: () => void
+}
+
+const CASH_METHODS: { value: CashMethod; label: string }[] = [
+  { value: 'EFECTIVO', label: 'Efectivo' },
+  { value: 'YAPE', label: 'Yape' },
+  { value: 'BCP', label: 'BCP' },
+  { value: 'BBVA', label: 'BBVA' },
+  { value: 'BANCO_NACION', label: 'Banco Nación' },
+  { value: 'OTROS', label: 'Otros' },
+]
+
+const PAYMENT_TYPES: { value: PaymentType; label: string }[] = [
+  { value: 'COMPLETO', label: 'Pago completo' },
+  { value: 'CON_DEUDA', label: 'Con adelanto' },
+  { value: 'CREDITO', label: 'Fiado / Crédito' },
+  { value: 'ORDEN_COMPRA', label: 'Orden de compra' },
+]
+
+const FUEL_CAT_LABELS: Record<string, string> = { REGULAR: 'Regular', PREMIUM: 'Premium', DIESEL: 'Diesel' }
+
+function blockLetterKeys(e: React.KeyboardEvent<HTMLInputElement>) {
+  if (['e', 'E', '+', '-'].includes(e.key)) e.preventDefault()
+}
+
+const EMPTY_FUEL_ITEM = (): FuelItem => ({ fuelCat: '', inputMode: 'soles', inputValue: 0, unitPrice: 0 })
+
+export function LegacySaleDialog({ open, onClose, onSuccess }: Props) {
+  const [products, setProducts] = useState<Product[]>([])
+  const [loading, setLoading] = useState(false)
+  const [paymentType, setPaymentType] = useState<PaymentType>('COMPLETO')
+  const [cashMethod, setCashMethod] = useState<CashMethod>('EFECTIVO')
+  const [discount, setDiscount] = useState(0)
+
+  const [fuelItems, setFuelItems] = useState<FuelItem[]>([EMPTY_FUEL_ITEM()])
+  const [productItems, setProductItems] = useState<ProductItem[]>([])
+
+  const fuelProductMap: Record<string, Product> = {}
+  for (const p of products) {
+    if (p.type === 'COMBUSTIBLE' && p.fuelCategory) {
+      fuelProductMap[p.fuelCategory] = p
+    }
+  }
+  const availableFuelCats = Object.keys(fuelProductMap)
+  const nonFuelProducts = products.filter(p => p.type !== 'COMBUSTIBLE')
+
+  const { register, control, handleSubmit, watch, formState: { errors } } = useForm<CreateSaleInput>({
+    resolver: zodResolver(createSaleSchema),
+    defaultValues: {
+      date: '',
+      paymentMethod: 'EFECTIVO',
+      items: [{ productId: 'placeholder', inputMode: 'soles', inputValue: 1, unitPrice: 1, quantity: 1 }],
+      advancePayment: 0,
+      advancePaymentMethod: 'EFECTIVO',
+    },
+  })
+
+  const advancePayment = watch('advancePayment') ?? 0
+
+  useEffect(() => {
+    if (!open) return
+    fetch('/api/products?active=true')
+      .then(r => r.json())
+      .then((data: Product[]) => setProducts(data.map(p => ({ ...p, price: parseFloat(String(p.price)) }))))
+      .catch(() => {})
+  }, [open])
+
+  useEffect(() => {
+    if (!open) {
+      setFuelItems([EMPTY_FUEL_ITEM()])
+      setProductItems([])
+      setPaymentType('COMPLETO')
+      setCashMethod('EFECTIVO')
+      setDiscount(0)
+    }
+  }, [open])
+
+  const updateFuelItem = (idx: number, patch: Partial<FuelItem>) =>
+    setFuelItems(prev => prev.map((item, i) => i === idx ? { ...item, ...patch } : item))
+
+  // En venta antigua: seleccionar combustible NO auto-rellena el precio
+  const selectFuelCat = (idx: number, cat: string) => {
+    setFuelItems(prev => prev.map((item, i) => i === idx ? { ...item, fuelCat: cat } : item))
+  }
+
+  const switchFuelMode = (idx: number, newMode: InputMode) => {
+    setFuelItems(prev => prev.map((item, i) =>
+      i === idx ? { ...item, inputMode: newMode, inputValue: 0 } : item
+    ))
+  }
+
+  const addProductItem = () => setProductItems(prev => [...prev, { productId: '', inputValue: 1, unitPrice: 0 }])
+  const removeProductItem = (idx: number) => setProductItems(prev => prev.filter((_, i) => i !== idx))
+  const updateProductItem = (idx: number, patch: Partial<ProductItem>) =>
+    setProductItems(prev => prev.map((item, i) => i === idx ? { ...item, ...patch } : item))
+
+  // En venta antigua: seleccionar producto NO auto-rellena el precio
+  const selectProduct = (idx: number, productId: string) => {
+    updateProductItem(idx, { productId })
+  }
+
+  const fuelTotal = fuelItems.reduce((sum, e) => {
+    if (!e.fuelCat || !e.inputValue) return sum
+    return sum + (e.inputMode === 'gallons' ? e.inputValue * e.unitPrice : e.inputValue)
+  }, 0)
+
+  const productTotal = productItems.reduce((sum, item) => {
+    if (!item.productId || !item.inputValue) return sum
+    return sum + item.inputValue * item.unitPrice
+  }, 0)
+
+  const subtotal = fuelTotal + productTotal
+  const total = Math.max(0, subtotal - discount)
+  const pendingAfterAdvance = Math.max(0, total - (advancePayment || 0))
+
+  const needsClient = paymentType !== 'COMPLETO'
+  const isDebt = paymentType === 'CON_DEUDA'
+  const isFiado = paymentType === 'CREDITO'
+  const isOrder = paymentType === 'ORDEN_COMPRA'
+
+  const onSubmit = async (formData: CreateSaleInput) => {
+    if (needsClient && !formData.clientData?.name?.trim()) {
+      toast.error('El nombre del cliente es obligatorio')
+      return
+    }
+
+    const items: CreateSaleInput['items'] = []
+
+    for (const e of fuelItems) {
+      if (!e.fuelCat || !e.inputValue || !e.unitPrice) continue
+      const fp = fuelProductMap[e.fuelCat]
+      if (!fp) continue
+      items.push({
+        productId: fp.id,
+        inputMode: e.inputMode,
+        inputValue: e.inputValue,
+        unitPrice: e.unitPrice,
+        quantity: e.inputMode === 'gallons' ? e.inputValue : e.inputValue / e.unitPrice,
+      })
+    }
+
+    for (const item of productItems) {
+      if (!item.productId || !item.inputValue || !item.unitPrice) continue
+      items.push({
+        productId: item.productId,
+        inputMode: 'soles',
+        inputValue: item.inputValue,
+        unitPrice: item.unitPrice,
+        quantity: item.inputValue,
+      })
+    }
+
+    if (items.length === 0) {
+      toast.error('Agrega al menos un producto o combustible con precio')
+      return
+    }
+
+    const paymentMethod: CreateSaleInput['paymentMethod'] =
+      paymentType === 'COMPLETO' ? cashMethod :
+      paymentType === 'ORDEN_COMPRA' ? 'ORDEN_COMPRA' : 'CREDITO'
+
+    setLoading(true)
+    try {
+      const res = await fetch('/api/sales', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...formData,
+          items,
+          paymentMethod,
+          discount,
+          clientId: undefined,
+          clientData: needsClient ? formData.clientData : undefined,
+          advancePayment: isDebt ? (formData.advancePayment ?? 0) : 0,
+          advancePaymentMethod: isDebt ? (formData.advancePaymentMethod ?? 'EFECTIVO') : undefined,
+          isLegacy: true,
+        }),
+      })
+      if (!res.ok) {
+        const err = await res.json()
+        toast.error(err.error ?? 'Error al registrar la venta antigua')
+        return
+      }
+      onSuccess()
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Clock className="h-5 w-5 text-amber-600" />
+            Venta Antigua
+          </DialogTitle>
+          <p className="text-xs text-muted-foreground">
+            Regularización — no descuenta stock. Ingresa los precios manualmente.
+          </p>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+
+          <div className="space-y-1">
+            <Label className="text-xs">Fecha y hora de la venta original *</Label>
+            <Input type="datetime-local" {...register('date')} />
+          </div>
+
+          {/* Gasolinas */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Fuel className="h-4 w-4 text-amber-500" />
+              <Label className="text-sm font-semibold">Gasolinas</Label>
+              <span className="text-xs text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">precio manual</span>
+            </div>
+
+            {fuelItems.map((item, idx) => {
+              const selected = !!item.fuelCat
+              const subtotalItem = selected
+                ? (item.inputMode === 'gallons' ? item.inputValue * item.unitPrice : item.inputValue)
+                : 0
+              const gallonsEquiv = selected && item.inputMode === 'soles' && item.unitPrice > 0
+                ? item.inputValue / item.unitPrice
+                : null
+              const usedCats = fuelItems.filter((_, i) => i !== idx).map(f => f.fuelCat)
+
+              return (
+                <div key={idx} className={cn(
+                  'border rounded-lg p-3 space-y-3 transition-colors',
+                  selected ? 'border-amber-300 bg-amber-50/50' : 'border-border'
+                )}>
+                  <div className="flex items-center gap-2">
+                    <Select value={item.fuelCat || ''} onValueChange={v => { if (v) selectFuelCat(idx, v) }}>
+                      <SelectTrigger className="flex-1">
+                        <SelectValue placeholder="Seleccionar combustible...">
+                          {item.fuelCat ? FUEL_CAT_LABELS[item.fuelCat] ?? item.fuelCat : undefined}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {availableFuelCats
+                          .filter(cat => !usedCats.includes(cat))
+                          .map(cat => (
+                            <SelectItem key={cat} value={cat}>{FUEL_CAT_LABELS[cat]}</SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                    {item.fuelCat && (
+                      <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0"
+                        onClick={() => updateFuelItem(idx, { fuelCat: '', inputValue: 0, unitPrice: 0 })}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
+                    {!item.fuelCat && fuelItems.length > 1 && (
+                      <Button type="button" variant="ghost" size="icon"
+                        className="h-9 w-9 text-red-400 hover:text-red-600 shrink-0"
+                        onClick={() => setFuelItems(prev => prev.filter((_, i) => i !== idx))}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
+
+                  {selected && (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <Label className="text-xs text-muted-foreground">Precio/galón en esa fecha (S/) *</Label>
+                          <Input type="number" step="0.01" min="0" onKeyDown={blockLetterKeys}
+                            value={item.unitPrice || ''}
+                            onChange={e => updateFuelItem(idx, { unitPrice: parseFloat(e.target.value) || 0 })} />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs text-muted-foreground">Modo de ingreso</Label>
+                          <Select value={item.inputMode} onValueChange={v => switchFuelMode(idx, v as InputMode)}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="soles">Por monto (S/)</SelectItem>
+                              <SelectItem value="gallons">Por galones</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+
+                      <div className="flex items-end gap-3">
+                        <div className="flex-1 space-y-1">
+                          <Label className="text-xs text-muted-foreground">
+                            {item.inputMode === 'gallons' ? 'Galones' : 'Monto (S/)'}
+                          </Label>
+                          <Input type="number"
+                            step={item.inputMode === 'gallons' ? '0.001' : '0.01'}
+                            min="0" onKeyDown={blockLetterKeys}
+                            value={item.inputValue || ''}
+                            onChange={e => updateFuelItem(idx, { inputValue: parseFloat(e.target.value) || 0 })} />
+                        </div>
+                        <div className="text-right pb-1 min-w-[120px]">
+                          <p className="text-xs text-muted-foreground">Subtotal</p>
+                          <p className="font-semibold text-sm text-amber-700">S/ {subtotalItem.toFixed(2)}</p>
+                          {gallonsEquiv !== null && item.inputValue > 0 && item.unitPrice > 0 && (
+                            <p className="text-base font-bold text-orange-600 mt-0.5">{gallonsEquiv.toFixed(2)} gal</p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+
+            {fuelItems.filter(f => f.fuelCat).length < availableFuelCats.length && (
+              <Button type="button" variant="outline" size="sm"
+                onClick={() => setFuelItems(prev => [...prev, EMPTY_FUEL_ITEM()])}>
+                <Plus className="h-4 w-4 mr-1" /> Agregar otro combustible
+              </Button>
+            )}
+          </div>
+
+          <Separator />
+
+          {/* Productos */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <ShoppingBag className="h-4 w-4 text-amber-500" />
+              <Label className="text-sm font-semibold">Productos del Grifo</Label>
+              <span className="text-xs text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">precio manual</span>
+            </div>
+
+            {productItems.map((item, idx) => {
+              const prod = nonFuelProducts.find(p => p.id === item.productId)
+              const subtotalItem = (item.inputValue || 0) * (item.unitPrice || 0)
+
+              return (
+                <div key={idx} className="border rounded-lg p-3 space-y-3">
+                  <Select value={item.productId} onValueChange={v => { if (v) selectProduct(idx, v) }}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Seleccionar producto...">
+                        {item.productId ? nonFuelProducts.find(p => p.id === item.productId)?.name : undefined}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {nonFuelProducts.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+
+                  <div className="grid grid-cols-3 gap-3 items-end">
+                    <div className="space-y-1">
+                      <Label className="text-xs text-muted-foreground">Precio unit. en esa fecha (S/) *</Label>
+                      <Input type="number" step="0.01" min="0" onKeyDown={blockLetterKeys}
+                        value={item.unitPrice || ''}
+                        onChange={e => updateProductItem(idx, { unitPrice: parseFloat(e.target.value) || 0 })} />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-muted-foreground">
+                        Cantidad ({prod ? prod.unit.toLowerCase() : 'unid.'})
+                      </Label>
+                      <Input type="number" step="1" min="1" onKeyDown={blockLetterKeys}
+                        value={item.inputValue || ''}
+                        onChange={e => updateProductItem(idx, { inputValue: parseInt(e.target.value) || 0 })} />
+                    </div>
+                    <div className="text-right pb-1">
+                      <p className="text-xs text-muted-foreground">Subtotal</p>
+                      <p className="font-semibold text-sm text-amber-700">S/ {subtotalItem.toFixed(2)}</p>
+                    </div>
+                  </div>
+
+                  <Button type="button" variant="ghost" size="sm" className="text-red-500 h-7 px-2"
+                    onClick={() => removeProductItem(idx)}>
+                    <Trash2 className="h-3.5 w-3.5 mr-1" /> Eliminar
+                  </Button>
+                </div>
+              )
+            })}
+
+            <Button type="button" variant="outline" size="sm" onClick={addProductItem}>
+              <Plus className="h-4 w-4 mr-1" /> Agregar producto
+            </Button>
+          </div>
+
+          {/* Descuento */}
+          <div className="space-y-1">
+            <Label className="text-xs text-muted-foreground">Descuento (S/)</Label>
+            <Input type="number" step="0.01" min="0" onKeyDown={blockLetterKeys}
+              value={discount || ''} placeholder="0.00"
+              onChange={e => setDiscount(parseFloat(e.target.value) || 0)} />
+          </div>
+
+          {/* Total */}
+          <div className="bg-amber-50 border border-amber-300 rounded-lg px-4 py-3 flex items-center justify-between">
+            <span className="text-sm text-amber-700 font-medium">Total</span>
+            <span className="text-2xl font-bold text-amber-800">S/ {total.toFixed(2)}</span>
+          </div>
+
+          <Separator />
+
+          {/* Tipo de pago */}
+          <div className="space-y-2">
+            <Label className="text-sm font-semibold">Tipo de pago</Label>
+            <Select value={paymentType} onValueChange={v => setPaymentType(v as PaymentType)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {PAYMENT_TYPES.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {paymentType === 'COMPLETO' && (
+            <div className="space-y-2">
+              <Label className="text-sm">Forma de cobro</Label>
+              <div className="flex flex-wrap gap-2">
+                {CASH_METHODS.map(m => (
+                  <button key={m.value} type="button" onClick={() => setCashMethod(m.value)}
+                    className={cn(
+                      'px-3 py-1.5 rounded-md border text-sm transition-colors',
+                      cashMethod === m.value
+                        ? 'border-amber-500 bg-amber-100 text-amber-800 font-medium'
+                        : 'border-border hover:bg-muted/50'
+                    )}>
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Datos del cliente (siempre requerido en ventas antiguas para tener historial) */}
+          <div className="space-y-3 border rounded-lg p-4 bg-muted/20">
+            <div>
+              <Label className="text-sm font-semibold">Datos del cliente *</Label>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Si ya existe por DNI se vinculará automáticamente
+              </p>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Nombre completo *</Label>
+              <Input {...register('clientData.name')} placeholder="Nombre completo" autoComplete="off" />
+              {errors.clientData?.name && <p className="text-xs text-red-500">{errors.clientData.name.message}</p>}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">DNI</Label>
+                <Input {...register('clientData.dni')} placeholder="12345678" maxLength={8} autoComplete="off" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Celular</Label>
+                <Input {...register('clientData.phone')} placeholder="999 000 000" maxLength={9} autoComplete="off" />
+              </div>
+            </div>
+          </div>
+
+          {isDebt && (
+            <div className="space-y-3 border rounded-lg p-4 bg-yellow-50 border-yellow-200">
+              <Label className="text-yellow-800 font-semibold text-sm">Pago inicial (adelanto)</Label>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">Monto adelantado (S/)</Label>
+                  <Input type="number" step="0.01" min="0" max={total} placeholder="0.00" onKeyDown={blockLetterKeys}
+                    {...register('advancePayment', { valueAsNumber: true })} />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Forma de pago</Label>
+                  <Controller control={control} name="advancePaymentMethod"
+                    render={({ field }) => (
+                      <Select value={field.value ?? 'EFECTIVO'} onValueChange={field.onChange}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {CASH_METHODS.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    )} />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Fecha prometida del saldo</Label>
+                <Input type="date" {...register('promisedPaymentDate')} />
+              </div>
+              {(advancePayment ?? 0) > 0 && (
+                <div className="flex justify-between text-sm bg-white rounded p-2 border border-yellow-200">
+                  <span className="text-muted-foreground">Saldo en crédito:</span>
+                  <span className="font-bold text-orange-600">S/ {pendingAfterAdvance.toFixed(2)}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {isFiado && (
+            <div className="space-y-3 border rounded-lg p-4 bg-orange-50 border-orange-200">
+              <Label className="text-orange-800 font-semibold text-sm">Crédito — S/ {total.toFixed(2)}</Label>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">Fecha prometida de pago</Label>
+                  <Input type="date" {...register('promisedPaymentDate')} />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Notas del crédito</Label>
+                  <Input {...register('creditNotes')} placeholder="Observaciones..." />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {isOrder && (
+            <div className="space-y-3 border rounded-lg p-4 bg-blue-50 border-blue-200">
+              <Label className="text-blue-800 font-semibold text-sm">Datos de la Orden de Compra</Label>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">Institución *</Label>
+                  <Input {...register('institutionName')} placeholder="Nombre de la institución" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">N° de Orden *</Label>
+                  <Input {...register('orderNumber')} placeholder="OC-001" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">RUC</Label>
+                  <Input {...register('ruc')} placeholder="20XXXXXXXXX" maxLength={11} />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Fecha estimada de pago</Label>
+                  <Input type="date" {...register('promisedPaymentDate')} />
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-1">
+            <Label className="text-xs text-muted-foreground">Observación</Label>
+            <Input {...register('observation')} placeholder="Notas adicionales sobre esta venta antigua..." />
+          </div>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
+            <Button type="submit" disabled={loading || total <= 0}
+              className="bg-amber-600 hover:bg-amber-700 text-white">
+              {loading
+                ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Registrando...</>
+                : `Registrar Venta Antigua — S/ ${total.toFixed(2)}`}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

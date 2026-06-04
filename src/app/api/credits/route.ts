@@ -15,12 +15,16 @@ export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl
   const status = searchParams.get('status') as CreditStatus | null
   const clientId = searchParams.get('clientId')
+  const name = searchParams.get('name')?.trim()
+  const dni = searchParams.get('dni')?.trim()
   const page = parseInt(searchParams.get('page') ?? '1')
   const pageSize = parseInt(searchParams.get('pageSize') ?? '20')
 
   const where: Prisma.CreditWhereInput = {
     ...(status ? { status } : {}),
     ...(clientId ? { clientId } : {}),
+    ...(name ? { client: { name: { contains: name, mode: 'insensitive' } } } : {}),
+    ...(dni ? { client: { dni: { contains: dni, mode: 'insensitive' } } } : {}),
   }
 
   const [total, credits] = await prisma.$transaction([

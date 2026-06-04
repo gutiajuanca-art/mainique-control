@@ -1,15 +1,17 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { format } from 'date-fns'
-import { RefreshCw, DollarSign, MessageCircle } from 'lucide-react'
+import { RefreshCw, DollarSign, MessageCircle, FileText, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Card, CardContent } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CreditStatusBadge } from '@/components/dashboard/credit-status-badge'
 import { RegisterPaymentDialog } from '@/components/forms/register-payment-dialog'
+import { CreditDetailDialog } from '@/components/forms/credit-detail-dialog'
 
 const fmt = (n: number) => new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(n)
 
@@ -32,20 +34,46 @@ export default function CreditosPage() {
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [statusFilter, setStatusFilter] = useState('all')
+  const [nameFilter, setNameFilter] = useState('')
+  const [dniFilter, setDniFilter] = useState('')
   const [selected, setSelected] = useState<Credit | null>(null)
+  const [detail, setDetail] = useState<Credit | null>(null)
 
-  const fetchCredits = useCallback(async () => {
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const fetchCredits = useCallback(async (overrides?: { name?: string; dni?: string; pg?: number }) => {
     setLoading(true)
-    const params = new URLSearchParams({ page: page.toString(), pageSize: '20' })
+    const params = new URLSearchParams({
+      page: (overrides?.pg ?? page).toString(),
+      pageSize: '20',
+    })
     if (statusFilter !== 'all') params.set('status', statusFilter)
+    const name = overrides?.name !== undefined ? overrides.name : nameFilter
+    const dni = overrides?.dni !== undefined ? overrides.dni : dniFilter
+    if (name.trim()) params.set('name', name.trim())
+    if (dni.trim()) params.set('dni', dni.trim())
     const res = await fetch(`/api/credits?${params}`)
     const data = await res.json()
     setCredits(data.credits ?? [])
     setTotal(data.total ?? 0)
     setLoading(false)
-  }, [page, statusFilter])
+  }, [page, statusFilter, nameFilter, dniFilter])
 
   useEffect(() => { fetchCredits() }, [fetchCredits])
+
+  const handleNameChange = (v: string) => {
+    setNameFilter(v)
+    setPage(1)
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = setTimeout(() => fetchCredits({ name: v, pg: 1 }), 350)
+  }
+
+  const handleDniChange = (v: string) => {
+    setDniFilter(v)
+    setPage(1)
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = setTimeout(() => fetchCredits({ dni: v, pg: 1 }), 350)
+  }
 
   return (
     <div className="space-y-6">
@@ -56,8 +84,8 @@ export default function CreditosPage() {
         </div>
       </div>
 
-      <div className="flex gap-3">
-        <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? 'all')}>
+      <div className="flex flex-wrap gap-3 items-center">
+        <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v ?? 'all'); setPage(1) }}>
           <SelectTrigger className="w-44">
             <SelectValue placeholder="Estado" />
           </SelectTrigger>
@@ -70,7 +98,31 @@ export default function CreditosPage() {
             <SelectItem value="MOROSO">Morosos</SelectItem>
           </SelectContent>
         </Select>
-        <Button variant="outline" size="icon" onClick={fetchCredits}><RefreshCw className="h-4 w-4" /></Button>
+
+        <div className="relative">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+          <Input
+            className="pl-8 w-48"
+            placeholder="Buscar por nombre..."
+            value={nameFilter}
+            onChange={e => handleNameChange(e.target.value)}
+          />
+        </div>
+
+        <div className="relative">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+          <Input
+            className="pl-8 w-36"
+            placeholder="Buscar por DNI..."
+            value={dniFilter}
+            maxLength={8}
+            onChange={e => handleDniChange(e.target.value)}
+          />
+        </div>
+
+        <Button variant="outline" size="icon" onClick={() => fetchCredits()}>
+          <RefreshCw className="h-4 w-4" />
+        </Button>
       </div>
 
       <Card>
@@ -125,7 +177,15 @@ export default function CreditosPage() {
                     <td className={`py-3 pr-4 text-right font-semibold ${isOverdue ? 'text-red-700' : ''}`}>{fmt(credit.pendingAmount)}</td>
                     <td className="py-3 pr-4"><CreditStatusBadge status={credit.status} /></td>
                     <td className="py-3">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Button
+                          variant="outline" size="sm"
+                          className="h-7 text-xs text-blue-700 border-blue-300 hover:bg-blue-50"
+                          onClick={() => setDetail(credit)}
+                        >
+                          <FileText className="h-3 w-3 mr-1" />
+                          Detalles
+                        </Button>
                         {credit.status !== 'PAGADO' && (
                           <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setSelected(credit)}>
                             <DollarSign className="h-3 w-3 mr-1" />
@@ -167,6 +227,13 @@ export default function CreditosPage() {
           credit={selected}
           onClose={() => setSelected(null)}
           onSuccess={() => { setSelected(null); fetchCredits(); toast.success('Pago registrado') }}
+        />
+      )}
+
+      {detail && (
+        <CreditDetailDialog
+          credit={detail}
+          onClose={() => setDetail(null)}
         />
       )}
     </div>

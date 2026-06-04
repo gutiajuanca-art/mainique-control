@@ -15,6 +15,7 @@ type Permission =
   | 'products:edit'
   | 'products:view'
   | 'sales:create'
+  | 'sales:createLegacy'
   | 'sales:edit'
   | 'sales:void'
   | 'sales:view'
@@ -37,7 +38,7 @@ const ADMIN_PERMISSIONS: Permission[] = [
   'users:create', 'users:edit', 'users:view', 'users:toggle', 'users:changeRole', 'users:changePassword',
   'clients:create', 'clients:edit', 'clients:view',
   'products:create', 'products:edit', 'products:view',
-  'sales:create', 'sales:edit', 'sales:void', 'sales:view',
+  'sales:create', 'sales:createLegacy', 'sales:edit', 'sales:void', 'sales:view',
   'credits:create', 'credits:view', 'credits:payment:create', 'credits:payment:void',
   'purchaseOrders:create', 'purchaseOrders:edit', 'purchaseOrders:view',
   'reports:view', 'reports:export',

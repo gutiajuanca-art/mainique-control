@@ -98,6 +98,7 @@ export const createSaleSchema = z.object({
   advancePaymentMethod: z.enum(['EFECTIVO', 'YAPE', 'BCP', 'BBVA', 'BANCO_NACION', 'OTROS']).optional(),
   clientData: inlineClientSchema.optional(),
   registerClient: z.boolean().optional(),
+  isLegacy: z.boolean().optional(),
 })
 
 export const voidSaleSchema = z.object({

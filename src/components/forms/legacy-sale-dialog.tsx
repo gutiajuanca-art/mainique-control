@@ -94,6 +94,10 @@ export function LegacySaleDialog({ open, onClose, onSuccess }: Props) {
   })
 
   const advancePayment = watch('advancePayment') ?? 0
+  const watchedDate = watch('date') ?? ''
+
+  const todayStr = new Date().toISOString().slice(0, 10)
+  const isToday = watchedDate.startsWith(todayStr)
 
   useEffect(() => {
     if (!open) return
@@ -243,6 +247,11 @@ export function LegacySaleDialog({ open, onClose, onSuccess }: Props) {
           <div className="space-y-1">
             <Label className="text-xs">Fecha y hora de la venta original *</Label>
             <Input type="datetime-local" {...register('date')} />
+            {isToday && (
+              <p className="text-xs font-medium text-amber-700 bg-amber-50 border border-amber-300 rounded px-3 py-2 mt-1">
+                ⚠️ La fecha es de hoy — usa <strong>Nueva Venta</strong>, no Venta Antigua. Esta opción es solo para regularizar ventas pasadas.
+              </p>
+            )}
           </div>
 
           {/* Gasolinas */}

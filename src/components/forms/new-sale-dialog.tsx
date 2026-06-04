@@ -139,9 +139,7 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
   const switchFuelMode = (idx: number, newMode: InputMode) => {
     setFuelItems(prev => prev.map((item, i) => {
       if (i !== idx) return item
-      // BUG FIX: al cambiar a soles, resetear a 0 para que el empleado ingrese el monto
-      // al cambiar a galones, resetear a 0 también para que ingrese galones
-      return { ...item, inputMode: newMode, inputValue: 0 }
+      return { ...item, inputMode: newMode, inputValue: newMode === 'gallons' ? 1 : 0 }
     }))
   }
 

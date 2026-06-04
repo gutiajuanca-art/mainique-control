@@ -123,7 +123,7 @@ export function LegacySaleDialog({ open, onClose, onSuccess }: Props) {
 
   const switchFuelMode = (idx: number, newMode: InputMode) => {
     setFuelItems(prev => prev.map((item, i) =>
-      i === idx ? { ...item, inputMode: newMode, inputValue: 0 } : item
+      i === idx ? { ...item, inputMode: newMode, inputValue: newMode === 'gallons' ? 1 : 0 } : item
     ))
   }
 

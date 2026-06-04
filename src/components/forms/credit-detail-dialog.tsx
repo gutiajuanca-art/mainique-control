@@ -84,7 +84,7 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="w-[95vw] max-w-5xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5 text-blue-600" />
@@ -177,8 +177,8 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
               <h3 className="text-sm font-semibold mb-2 text-muted-foreground uppercase tracking-wide">
                 Movimientos ({statement.movements.length})
               </h3>
-              <div className="border rounded-lg overflow-hidden">
-                <table className="w-full text-xs">
+              <div className="border rounded-lg overflow-x-auto">
+                <table className="min-w-full text-xs">
                   <thead className="bg-muted/50">
                     <tr className="border-b">
                       <th className="py-2 px-3 text-left font-medium">Fecha / Hora</th>
@@ -194,11 +194,13 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
                         <td className="py-2 px-3 text-muted-foreground whitespace-nowrap">
                           {format(new Date(m.date), 'dd/MM/yy HH:mm', { locale: es })}
                         </td>
-                        <td className="py-2 px-3 flex items-center gap-1">
-                          {m.type === 'credit'
-                            ? <TrendingDown className="h-3 w-3 text-red-500 shrink-0" />
-                            : <TrendingUp className="h-3 w-3 text-green-500 shrink-0" />}
-                          {m.description}
+                        <td className="py-2 px-3 whitespace-nowrap">
+                          <span className="flex items-center gap-1">
+                            {m.type === 'credit'
+                              ? <TrendingDown className="h-3 w-3 text-red-500 shrink-0" />
+                              : <TrendingUp className="h-3 w-3 text-green-500 shrink-0" />}
+                            {m.description}
+                          </span>
                         </td>
                         <td className="py-2 px-3 text-right text-red-600 font-medium">
                           {m.debit > 0 ? fmt(m.debit) : '—'}

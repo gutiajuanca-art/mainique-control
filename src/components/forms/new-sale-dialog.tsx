@@ -356,7 +356,7 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
                             step={item.inputMode === 'gallons' ? '0.001' : '0.01'}
                             min="0"
                             onKeyDown={blockLetterKeys}
-                            value={item.inputValue || ''}
+                            value={item.inputValue === 0 && item.inputMode === 'soles' ? 0 : (item.inputValue || '')}
                             onChange={e => updateFuelItem(idx, { inputValue: parseFloat(e.target.value) || 0 })}
                           />
                         </div>

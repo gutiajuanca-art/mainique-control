@@ -148,16 +148,10 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="w-[95vw] sm:max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <DialogTitle className="flex items-center gap-2">
-              <FileText className="h-5 w-5 text-blue-600" />
-              Historial — {credit.client.name}
-            </DialogTitle>
-            <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5 text-xs">
-              <Printer className="h-3.5 w-3.5" />
-              Imprimir / PDF
-            </Button>
-          </div>
+          <DialogTitle className="flex items-center gap-2">
+            <FileText className="h-5 w-5 text-blue-600" />
+            Historial — {credit.client.name}
+          </DialogTitle>
           {credit.client.phone && (
             <p className="text-sm text-muted-foreground">{credit.client.phone}</p>
           )}
@@ -188,6 +182,14 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
               {otherNames.length > 0 && (
                 <div className="names">También registrado como: {otherNames.join(', ')}</div>
               )}
+            </div>
+
+            {/* Acciones */}
+            <div className="flex justify-end">
+              <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5">
+                <Printer className="h-4 w-4" />
+                Imprimir / PDF
+              </Button>
             </div>
 
             {/* Resumen */}

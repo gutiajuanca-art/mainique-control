@@ -67,7 +67,8 @@ export async function recalculateCreditStatus(creditId: string): Promise<void> {
     if (otherPending === 0) {
       await prisma.client.update({ where: { id: credit.clientId }, data: { isDebtor: false } })
     }
-  } else if (status === CreditStatus.MOROSO || status === CreditStatus.VENCIDO) {
+  } else {
+    // PENDIENTE, PARCIAL, VENCIDO, MOROSO — client still has debt
     await prisma.client.update({ where: { id: credit.clientId }, data: { isDebtor: true } })
   }
 }

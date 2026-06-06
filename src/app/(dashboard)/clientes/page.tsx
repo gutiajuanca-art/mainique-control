@@ -112,7 +112,8 @@ export default function ClientesPage() {
               <thead>
                 <tr className="border-b text-muted-foreground text-left">
                   <th className="py-3 pr-4 font-medium">Nombre</th>
-                  <th className="py-3 pr-4 font-medium">DNI/RUC</th>
+                  <th className="py-3 pr-4 font-medium">DNI</th>
+                  <th className="py-3 pr-4 font-medium">RUC</th>
                   <th className="py-3 pr-4 font-medium">Teléfono</th>
                   <th className="py-3 pr-4 font-medium">Estado</th>
                   <th className="py-3 font-medium">Acciones</th>
@@ -120,14 +121,15 @@ export default function ClientesPage() {
               </thead>
               <tbody>
                 {clients.length === 0 ? (
-                  <tr><td colSpan={5} className="text-center py-8 text-muted-foreground">No hay clientes registrados</td></tr>
+                  <tr><td colSpan={6} className="text-center py-8 text-muted-foreground">No hay clientes registrados</td></tr>
                 ) : clients.map(client => (
                   <tr key={client.id} className={`border-b last:border-0 ${!client.isActive ? 'opacity-50' : 'hover:bg-muted/30'}`}>
                     <td className="py-3 pr-4 font-medium">
                       {client.name}
                       {!client.isActive && <span className="ml-2 text-xs text-muted-foreground">(inactivo)</span>}
                     </td>
-                    <td className="py-3 pr-4 text-muted-foreground">{client.dni ?? client.ruc ?? '—'}</td>
+                    <td className="py-3 pr-4 text-muted-foreground">{client.dni ?? '—'}</td>
+                    <td className="py-3 pr-4 text-muted-foreground">{client.ruc ?? '—'}</td>
                     <td className="py-3 pr-4 text-muted-foreground">{client.phone ?? '—'}</td>
                     <td className="py-3 pr-4">
                       {client.isDebtor

@@ -247,6 +247,7 @@ function EditClientDialog({ client, onClose, onSuccess }: { client: Client; onCl
     defaultValues: {
       name: client.name,
       dni: client.dni ?? '',
+      ruc: client.ruc ?? '',
       phone: client.phone ?? '',
       address: client.address ?? '',
       notes: client.notes ?? '',
@@ -261,6 +262,7 @@ function EditClientDialog({ client, onClose, onSuccess }: { client: Client; onCl
       body: JSON.stringify({
         ...data,
         dni: data.dni || null,
+        ruc: data.ruc || null,
         phone: data.phone || null,
         address: data.address || null,
         notes: data.notes || null,
@@ -286,9 +288,13 @@ function EditClientDialog({ client, onClose, onSuccess }: { client: Client; onCl
               <Input {...register('dni')} maxLength={8} placeholder="12345678" />
             </div>
             <div className="space-y-2">
-              <Label>Teléfono</Label>
-              <Input {...register('phone')} maxLength={9} placeholder="999 999 999" />
+              <Label>RUC</Label>
+              <Input {...register('ruc')} maxLength={11} placeholder="20XXXXXXXXX" />
             </div>
+          </div>
+          <div className="space-y-2">
+            <Label>Teléfono</Label>
+            <Input {...register('phone')} maxLength={9} placeholder="999 999 999" />
           </div>
           <div className="space-y-2">
             <Label>Dirección</Label>

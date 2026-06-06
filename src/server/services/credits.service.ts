@@ -180,6 +180,36 @@ export async function deletePayment(paymentId: string, userId: string): Promise<
   })
 }
 
+export async function deleteCredit(creditId: string, userId: string): Promise<void> {
+  const credit = await prisma.credit.findUnique({
+    where: { id: creditId },
+    include: { payments: { where: { isVoided: false } } },
+  })
+  if (!credit) throw new Error('Crédito no encontrado')
+  if (credit.payments.length > 0) throw new Error('No se puede eliminar un crédito con pagos registrados')
+
+  const clientId = credit.clientId
+  await prisma.credit.delete({ where: { id: creditId } })
+
+  const remaining = await prisma.credit.count({
+    where: {
+      clientId,
+      status: { in: [CreditStatus.PENDIENTE, CreditStatus.PARCIAL, CreditStatus.VENCIDO, CreditStatus.MOROSO] },
+    },
+  })
+  if (remaining === 0) {
+    await prisma.client.update({ where: { id: clientId }, data: { isDebtor: false } })
+  }
+
+  await createAuditLog({
+    userId,
+    action: 'DELETE',
+    entity: 'Credit',
+    entityId: creditId,
+    newValues: { note: 'Eliminado sin pagos' },
+  })
+}
+
 export async function getClientStatement(clientId: string) {
   const credits = await prisma.credit.findMany({
     where: { clientId },
@@ -231,6 +261,7 @@ export async function getClientStatement(clientId: string) {
     referenceId: string
     createdBy: string
     paymentId: string | null
+    creditId: string | null
   }> = []
 
   let balance = 0
@@ -247,6 +278,7 @@ export async function getClientStatement(clientId: string) {
       referenceId: c.id,
       createdBy: c.createdBy?.name ?? '—',
       paymentId: null,
+      creditId: c.payments.length === 0 ? c.id : null,
     })
 
     for (const p of c.payments) {
@@ -261,6 +293,7 @@ export async function getClientStatement(clientId: string) {
         referenceId: p.id,
         createdBy: p.createdBy?.name ?? '—',
         paymentId: p.id,
+        creditId: null,
       })
     }
   }

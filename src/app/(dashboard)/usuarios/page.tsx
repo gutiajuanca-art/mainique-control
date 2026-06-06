@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import { Plus } from 'lucide-react'
+import { Plus, Pencil } from 'lucide-react'
 import { toast } from 'sonner'
 import { format } from 'date-fns'
 import { Button } from '@/components/ui/button'
@@ -15,7 +15,10 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { createUserSchema, CreateUserInput } from '@/lib/validations'
+import { createUserSchema, CreateUserInput, changePasswordSchema } from '@/lib/validations'
+import type { z } from 'zod'
+
+type ChangePasswordInput = z.infer<typeof changePasswordSchema>
 
 interface User { id: string; name: string; email: string; role: string; isActive: boolean; createdAt: string }
 
@@ -24,6 +27,7 @@ export default function UsuariosPage() {
   const [loading, setLoading] = useState(true)
   const [total, setTotal] = useState(0)
   const [showNew, setShowNew] = useState(false)
+  const [editing, setEditing] = useState<User | null>(null)
 
   const fetchUsers = useCallback(async () => {
     setLoading(true)
@@ -78,7 +82,8 @@ export default function UsuariosPage() {
                   <th className="py-3 pr-4 font-medium">Email</th>
                   <th className="py-3 pr-4 font-medium">Rol</th>
                   <th className="py-3 pr-4 font-medium">Creado</th>
-                  <th className="py-3 font-medium">Activo</th>
+                  <th className="py-3 pr-4 font-medium">Activo</th>
+                  <th className="py-3 font-medium">Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -98,8 +103,13 @@ export default function UsuariosPage() {
                       </Select>
                     </td>
                     <td className="py-3 pr-4 text-muted-foreground text-xs">{format(new Date(user.createdAt), 'dd/MM/yyyy')}</td>
-                    <td className="py-3">
+                    <td className="py-3 pr-4">
                       <Switch checked={user.isActive} onCheckedChange={() => handleToggle(user.id, user.isActive)} />
+                    </td>
+                    <td className="py-3">
+                      <Button variant="ghost" size="sm" className="h-7 text-xs gap-1" onClick={() => setEditing(user)}>
+                        <Pencil className="h-3 w-3" />Editar
+                      </Button>
                     </td>
                   </tr>
                 ))}
@@ -115,7 +125,91 @@ export default function UsuariosPage() {
           onSuccess={() => { setShowNew(false); fetchUsers(); toast.success('Usuario creado') }}
         />
       )}
+
+      {editing && (
+        <EditUserDialog
+          user={editing}
+          onClose={() => setEditing(null)}
+          onSuccess={() => { setEditing(null); fetchUsers(); toast.success('Usuario actualizado') }}
+        />
+      )}
     </div>
+  )
+}
+
+function EditUserDialog({ user, onClose, onSuccess }: { user: User; onClose: () => void; onSuccess: () => void }) {
+  const [loading, setLoading] = useState(false)
+  const [changingPwd, setChangingPwd] = useState(false)
+  const { register: regInfo, handleSubmit: handleInfo } = useForm({ defaultValues: { name: user.name, email: user.email } })
+  const { register: regPwd, handleSubmit: handlePwd, formState: { errors: pwdErrors }, reset: resetPwd } = useForm<ChangePasswordInput>({
+    resolver: zodResolver(changePasswordSchema),
+  })
+
+  const onSubmitInfo = async (data: { name: string; email: string }) => {
+    setLoading(true)
+    const res = await fetch(`/api/users/${user.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    })
+    setLoading(false)
+    if (res.ok) onSuccess()
+    else { const e = await res.json(); toast.error(e.error ?? 'Error al actualizar') }
+  }
+
+  const onSubmitPwd = async (data: ChangePasswordInput) => {
+    setChangingPwd(true)
+    const res = await fetch(`/api/users/${user.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'changePassword', ...data }),
+    })
+    setChangingPwd(false)
+    if (res.ok) { toast.success('Contraseña actualizada'); resetPwd() }
+    else { const e = await res.json(); toast.error(e.error ?? 'Error al cambiar contraseña') }
+  }
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="w-[95vw] sm:max-w-md">
+        <DialogHeader><DialogTitle>Editar Usuario — {user.name}</DialogTitle></DialogHeader>
+        <div className="space-y-6">
+          <form onSubmit={handleInfo(onSubmitInfo)} className="space-y-4">
+            <div className="space-y-2">
+              <Label>Nombre completo *</Label>
+              <Input {...regInfo('name')} />
+            </div>
+            <div className="space-y-2">
+              <Label>Email *</Label>
+              <Input type="email" {...regInfo('email')} />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
+              <Button type="submit" disabled={loading}>Guardar cambios</Button>
+            </DialogFooter>
+          </form>
+
+          <div className="border-t pt-4">
+            <p className="text-sm font-medium mb-3">Cambiar contraseña</p>
+            <form onSubmit={handlePwd(onSubmitPwd)} className="space-y-3">
+              <div className="space-y-2">
+                <Label>Contraseña actual</Label>
+                <Input type="password" {...regPwd('currentPassword')} placeholder="••••••••" />
+                {pwdErrors.currentPassword && <p className="text-xs text-red-500">{pwdErrors.currentPassword.message}</p>}
+              </div>
+              <div className="space-y-2">
+                <Label>Nueva contraseña</Label>
+                <Input type="password" {...regPwd('newPassword')} placeholder="Mínimo 8 caracteres" />
+                {pwdErrors.newPassword && <p className="text-xs text-red-500">{pwdErrors.newPassword.message}</p>}
+              </div>
+              <Button type="submit" variant="outline" size="sm" disabled={changingPwd}>
+                Actualizar contraseña
+              </Button>
+            </form>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }
 

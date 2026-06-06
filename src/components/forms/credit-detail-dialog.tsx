@@ -36,6 +36,7 @@ interface Movement {
   referenceId: string
   createdBy: string
   paymentId: string | null
+  creditId: string | null
 }
 
 interface Statement {
@@ -83,7 +84,7 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
 
   useEffect(() => { load() }, [credit.clientId])
 
-  const handleDelete = async (paymentId: string) => {
+  const handleDeletePayment = async (paymentId: string) => {
     if (!confirm('¿Eliminar este pago? Esta acción no se puede deshacer.')) return
     setDeletingId(paymentId)
     try {
@@ -94,6 +95,23 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
         return
       }
       toast.success('Pago eliminado')
+      await load()
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
+  const handleDeleteCredit = async (creditId: string) => {
+    if (!confirm('¿Eliminar este crédito? Solo se puede eliminar si no tiene pagos registrados. Esta acción no se puede deshacer.')) return
+    setDeletingId(creditId)
+    try {
+      const res = await fetch(`/api/credits/${creditId}`, { method: 'DELETE' })
+      if (!res.ok) {
+        const err = await res.json()
+        toast.error(err.error ?? 'Error al eliminar')
+        return
+      }
+      toast.success('Crédito eliminado')
       await load()
     } finally {
       setDeletingId(null)
@@ -304,16 +322,29 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
                         <td className={`py-2 px-3 text-right font-semibold whitespace-nowrap ${m.balance > 0 ? 'text-orange-700' : 'text-gray-500'}`}>
                           {fmt(m.balance)}
                         </td>
-                        <td className="py-2 px-3">
+                        <td className="py-2 px-3 w-8">
                           {m.type === 'payment' && m.paymentId && (
                             <Button
                               variant="ghost" size="icon"
                               className="h-6 w-6 text-red-400 hover:text-red-600 hover:bg-red-50"
                               disabled={deletingId === m.paymentId}
-                              onClick={() => handleDelete(m.paymentId!)}
-                              title="Eliminar pago duplicado"
+                              onClick={() => handleDeletePayment(m.paymentId!)}
+                              title="Eliminar pago"
                             >
                               {deletingId === m.paymentId
+                                ? <Loader2 className="h-3 w-3 animate-spin" />
+                                : <Trash2 className="h-3 w-3" />}
+                            </Button>
+                          )}
+                          {m.type === 'credit' && m.creditId && (
+                            <Button
+                              variant="ghost" size="icon"
+                              className="h-6 w-6 text-red-400 hover:text-red-600 hover:bg-red-50"
+                              disabled={deletingId === m.creditId}
+                              onClick={() => handleDeleteCredit(m.creditId!)}
+                              title="Eliminar crédito"
+                            >
+                              {deletingId === m.creditId
                                 ? <Loader2 className="h-3 w-3 animate-spin" />
                                 : <Trash2 className="h-3 w-3" />}
                             </Button>

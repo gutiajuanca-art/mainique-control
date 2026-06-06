@@ -1,44 +1,81 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
-import { Plus, Search, RefreshCw, ExternalLink } from 'lucide-react' // eslint-disable-line @typescript-eslint/no-unused-vars
+import { Plus, Search, RefreshCw, Pencil, PowerOff, Power } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { createClientSchema, CreateClientInput } from '@/lib/validations'
+import { createClientSchema, updateClientSchema, CreateClientInput } from '@/lib/validations'
+import type { z } from 'zod'
+import { useSession } from 'next-auth/react'
+import { can } from '@/lib/permissions'
+import type { UserRole } from '@prisma/client'
+
+type UpdateClientInput = z.infer<typeof updateClientSchema>
 
 interface Client {
   id: string; name: string; dni: string | null; ruc: string | null
   phone: string | null; isDebtor: boolean; isActive: boolean
-  credits: Array<{ status: string; pendingAmount: number }>
+  address: string | null; notes: string | null
 }
 
 export default function ClientesPage() {
+  const { data: session } = useSession()
+  const role = (session?.user?.role ?? 'EMPLEADO') as UserRole
+
   const [clients, setClients] = useState<Client[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [total, setTotal] = useState(0)
   const [showNew, setShowNew] = useState(false)
+  const [editing, setEditing] = useState<Client | null>(null)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
+  const [showInactive, setShowInactive] = useState(false)
 
   const fetchClients = useCallback(async () => {
     setLoading(true)
-    const params = new URLSearchParams({ pageSize: '30' })
+    const params = new URLSearchParams({ pageSize: '50' })
     if (search) params.set('search', search)
+    if (showInactive) params.set('includeInactive', 'true')
     const res = await fetch(`/api/clients?${params}`)
     const data = await res.json()
     setClients(data.clients ?? [])
     setTotal(data.total ?? 0)
     setLoading(false)
-  }, [search])
+  }, [search, showInactive])
 
   useEffect(() => { fetchClients() }, [fetchClients])
+
+  const handleToggleActive = async (client: Client) => {
+    if (client.isDebtor && client.isActive) {
+      toast.error('No se puede desactivar un cliente con deudas pendientes')
+      return
+    }
+    setTogglingId(client.id)
+    try {
+      const res = await fetch(`/api/clients/${client.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: !client.isActive }),
+      })
+      if (!res.ok) {
+        const err = await res.json()
+        toast.error(err.error ?? 'Error al cambiar estado')
+        return
+      }
+      toast.success(client.isActive ? 'Cliente desactivado' : 'Cliente activado')
+      fetchClients()
+    } finally {
+      setTogglingId(null)
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -47,21 +84,27 @@ export default function ClientesPage() {
           <h1 className="text-2xl font-bold">Clientes</h1>
           <p className="text-muted-foreground text-sm">{total} registros</p>
         </div>
-        <Button onClick={() => setShowNew(true)}>
-          <Plus className="mr-2 h-4 w-4" />Nuevo Cliente
-        </Button>
+        {can(role, 'clients:create') && (
+          <Button onClick={() => setShowNew(true)}>
+            <Plus className="mr-2 h-4 w-4" />Nuevo Cliente
+          </Button>
+        )}
       </div>
 
-      <div className="flex gap-3">
+      <div className="flex gap-3 flex-wrap items-center">
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input className="pl-9" placeholder="Buscar cliente..." value={search} onChange={e => setSearch(e.target.value)} />
         </div>
+        <label className="flex items-center gap-2 text-sm cursor-pointer select-none">
+          <input type="checkbox" checked={showInactive} onChange={e => setShowInactive(e.target.checked)} className="h-4 w-4 rounded" />
+          Mostrar inactivos
+        </label>
         <Button variant="outline" size="icon" onClick={fetchClients}><RefreshCw className="h-4 w-4" /></Button>
       </div>
 
       <Card>
-        <CardContent className="pt-4">
+        <CardContent className="pt-4 overflow-x-auto">
           {loading ? (
             <div className="space-y-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-14" />)}</div>
           ) : (
@@ -79,8 +122,11 @@ export default function ClientesPage() {
                 {clients.length === 0 ? (
                   <tr><td colSpan={5} className="text-center py-8 text-muted-foreground">No hay clientes registrados</td></tr>
                 ) : clients.map(client => (
-                  <tr key={client.id} className="border-b last:border-0 hover:bg-muted/30">
-                    <td className="py-3 pr-4 font-medium">{client.name}</td>
+                  <tr key={client.id} className={`border-b last:border-0 ${!client.isActive ? 'opacity-50' : 'hover:bg-muted/30'}`}>
+                    <td className="py-3 pr-4 font-medium">
+                      {client.name}
+                      {!client.isActive && <span className="ml-2 text-xs text-muted-foreground">(inactivo)</span>}
+                    </td>
                     <td className="py-3 pr-4 text-muted-foreground">{client.dni ?? client.ruc ?? '—'}</td>
                     <td className="py-3 pr-4 text-muted-foreground">{client.phone ?? '—'}</td>
                     <td className="py-3 pr-4">
@@ -90,9 +136,27 @@ export default function ClientesPage() {
                       }
                     </td>
                     <td className="py-3">
-                      <a href={`/clientes/${client.id}`} className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline py-1">
-                        <ExternalLink className="h-3 w-3" />Ver
-                      </a>
+                      <div className="flex items-center gap-1">
+                        {can(role, 'clients:edit') && (
+                          <Button variant="ghost" size="sm" className="h-7 text-xs gap-1"
+                            onClick={() => setEditing(client)}>
+                            <Pencil className="h-3 w-3" />Editar
+                          </Button>
+                        )}
+                        {can(role, 'clients:edit') && (
+                          <Button
+                            variant="ghost" size="sm"
+                            className={`h-7 text-xs gap-1 ${client.isActive ? 'text-red-600 hover:bg-red-50' : 'text-green-600 hover:bg-green-50'}`}
+                            disabled={togglingId === client.id || (client.isDebtor && client.isActive)}
+                            title={client.isDebtor && client.isActive ? 'No se puede desactivar: tiene deudas' : ''}
+                            onClick={() => handleToggleActive(client)}
+                          >
+                            {client.isActive
+                              ? <><PowerOff className="h-3 w-3" />Desactivar</>
+                              : <><Power className="h-3 w-3" />Activar</>}
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -102,7 +166,20 @@ export default function ClientesPage() {
         </CardContent>
       </Card>
 
-      {showNew && <NewClientDialog onClose={() => setShowNew(false)} onSuccess={() => { setShowNew(false); fetchClients(); toast.success('Cliente creado') }} />}
+      {showNew && (
+        <NewClientDialog
+          onClose={() => setShowNew(false)}
+          onSuccess={() => { setShowNew(false); fetchClients(); toast.success('Cliente creado') }}
+        />
+      )}
+
+      {editing && (
+        <EditClientDialog
+          client={editing}
+          onClose={() => setEditing(null)}
+          onSuccess={() => { setEditing(null); fetchClients(); toast.success('Cliente actualizado') }}
+        />
+      )}
     </div>
   )
 }
@@ -127,7 +204,7 @@ function NewClientDialog({ onClose, onSuccess }: { onClose: () => void; onSucces
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="w-[95vw] sm:max-w-md">
         <DialogHeader><DialogTitle>Nuevo Cliente</DialogTitle></DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
@@ -156,6 +233,79 @@ function NewClientDialog({ onClose, onSuccess }: { onClose: () => void; onSucces
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
             <Button type="submit" disabled={loading}>Crear Cliente</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function EditClientDialog({ client, onClose, onSuccess }: { client: Client; onClose: () => void; onSuccess: () => void }) {
+  const [loading, setLoading] = useState(false)
+  const { register, handleSubmit } = useForm<UpdateClientInput>({
+    resolver: zodResolver(updateClientSchema),
+    defaultValues: {
+      name: client.name,
+      dni: client.dni ?? '',
+      phone: client.phone ?? '',
+      address: client.address ?? '',
+      notes: client.notes ?? '',
+    },
+  })
+
+  const onSubmit = async (data: UpdateClientInput) => {
+    setLoading(true)
+    const res = await fetch(`/api/clients/${client.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...data,
+        dni: data.dni || null,
+        phone: data.phone || null,
+        address: data.address || null,
+        notes: data.notes || null,
+      }),
+    })
+    setLoading(false)
+    if (res.ok) onSuccess()
+    else { const e = await res.json(); toast.error(e.error ?? 'Error al actualizar') }
+  }
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="w-[95vw] sm:max-w-md">
+        <DialogHeader><DialogTitle>Editar Cliente — {client.name}</DialogTitle></DialogHeader>
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <div className="space-y-2">
+            <Label>Nombre *</Label>
+            <Input {...register('name')} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label>DNI</Label>
+              <Input {...register('dni')} maxLength={8} placeholder="12345678" />
+            </div>
+            <div className="space-y-2">
+              <Label>Teléfono</Label>
+              <Input {...register('phone')} maxLength={9} placeholder="999 999 999" />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label>Dirección</Label>
+            <Input {...register('address')} placeholder="Av. Principal 123" />
+          </div>
+          <div className="space-y-2">
+            <Label>Notas</Label>
+            <Input {...register('notes')} placeholder="Observaciones..." />
+          </div>
+          {client.isDebtor && (
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-2">
+              Este cliente tiene deudas pendientes. No podrá ser desactivado hasta saldarlas.
+            </p>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
+            <Button type="submit" disabled={loading}>Guardar cambios</Button>
           </DialogFooter>
         </form>
       </DialogContent>

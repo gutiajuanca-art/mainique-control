@@ -161,15 +161,64 @@ export async function updateOverdueCredits(): Promise<void> {
   }
 }
 
+export async function deletePayment(paymentId: string, userId: string): Promise<void> {
+  const payment = await prisma.creditPayment.findUnique({ where: { id: paymentId } })
+  if (!payment) throw new Error('Pago no encontrado')
+
+  const creditId = payment.creditId
+  await prisma.creditPayment.delete({ where: { id: paymentId } })
+  await recalculateCreditStatus(creditId)
+  await invalidateSalesCaches(new Date())
+
+  await createAuditLog({
+    userId,
+    action: 'DELETE',
+    entity: 'CreditPayment',
+    entityId: paymentId,
+    newValues: { note: 'Eliminado por duplicado/error' },
+  })
+}
+
 export async function getClientStatement(clientId: string) {
   const credits = await prisma.credit.findMany({
     where: { clientId },
     include: {
-      payments: { where: { isVoided: false }, orderBy: { paymentDate: 'asc' } },
-      sale: { select: { date: true, items: { include: { product: { select: { name: true } } } } } },
+      payments: {
+        where: { isVoided: false },
+        orderBy: { paymentDate: 'asc' },
+        include: { createdBy: { select: { name: true } } },
+      },
+      sale: {
+        select: {
+          date: true,
+          clientId: true,
+          client: { select: { name: true } },
+          items: { include: { product: { select: { name: true } } } },
+        },
+      },
+      createdBy: { select: { name: true } },
     },
     orderBy: { creditDate: 'asc' },
   })
+
+  // Collect alternative names used for this client across sales
+  const nameSet = new Set<string>()
+  for (const c of credits) {
+    if (c.sale?.client?.name) nameSet.add(c.sale.client.name)
+  }
+  // Also fetch directly from sales linked to this client
+  const salesNames = await prisma.sale.findMany({
+    where: { clientId },
+    select: { client: { select: { name: true } } },
+    distinct: ['clientId'],
+    take: 1,
+  })
+  // Get the client's own current name
+  const clientRecord = await prisma.client.findUnique({
+    where: { id: clientId },
+    select: { name: true, createdAt: true },
+  })
+  if (clientRecord) nameSet.add(clientRecord.name)
 
   const movements: Array<{
     date: Date
@@ -179,6 +228,8 @@ export async function getClientStatement(clientId: string) {
     balance: number
     type: 'credit' | 'payment'
     referenceId: string
+    createdBy: string
+    paymentId: string | null
   }> = []
 
   let balance = 0
@@ -193,6 +244,8 @@ export async function getClientStatement(clientId: string) {
       balance,
       type: 'credit',
       referenceId: c.id,
+      createdBy: c.createdBy?.name ?? '—',
+      paymentId: null,
     })
 
     for (const p of c.payments) {
@@ -205,12 +258,15 @@ export async function getClientStatement(clientId: string) {
         balance,
         type: 'payment',
         referenceId: p.id,
+        createdBy: p.createdBy?.name ?? '—',
+        paymentId: p.id,
       })
     }
   }
 
   return {
     movements,
+    alternativeNames: Array.from(nameSet),
     totalDebt: credits.reduce((s, c) => s + parseFloat(c.originalAmount.toString()), 0),
     totalPaid: credits.reduce((s, c) => s + parseFloat(c.paidAmount.toString()), 0),
     totalPending: credits.reduce((s, c) => s + parseFloat(c.pendingAmount.toString()), 0),

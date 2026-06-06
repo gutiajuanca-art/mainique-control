@@ -12,12 +12,16 @@ export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl
   const search = searchParams.get('search') ?? ''
   const isDebtor = searchParams.get('isDebtor')
+  const includeInactive = searchParams.get('includeInactive') === 'true'
   const page = parseInt(searchParams.get('page') ?? '1')
   const pageSize = parseInt(searchParams.get('pageSize') ?? '20')
 
   const where = {
-    isActive: true,
-    ...(search ? { name: { contains: search, mode: 'insensitive' as const } } : {}),
+    ...(includeInactive ? {} : { isActive: true }),
+    ...(search ? { OR: [
+      { name: { contains: search, mode: 'insensitive' as const } },
+      { dni: { contains: search, mode: 'insensitive' as const } },
+    ]} : {}),
     ...(isDebtor !== null ? { isDebtor: isDebtor === 'true' } : {}),
   }
 

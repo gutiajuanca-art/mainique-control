@@ -2,11 +2,12 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { format } from 'date-fns'
-import { RefreshCw, DollarSign, MessageCircle, FileText, Search } from 'lucide-react'
+import { RefreshCw, DollarSign, MessageCircle, FileText, Search, Calendar } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
+import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CreditStatusBadge } from '@/components/dashboard/credit-status-badge'
@@ -26,6 +27,7 @@ interface Credit {
   promisedPaymentDate: string | null
   client: { id: string; name: string; phone: string | null }
   payments: Array<{ id: string; amount: number; paymentDate: string; paymentMethod: string }>
+  createdBy: { name: string }
 }
 
 export default function CreditosPage() {
@@ -36,6 +38,8 @@ export default function CreditosPage() {
   const [statusFilter, setStatusFilter] = useState('all')
   const [nameFilter, setNameFilter] = useState('')
   const [dniFilter, setDniFilter] = useState('')
+  const [startDate, setStartDate] = useState('')
+  const [endDate, setEndDate] = useState('')
   const [selected, setSelected] = useState<Credit | null>(null)
   const [detail, setDetail] = useState<Credit | null>(null)
 
@@ -52,12 +56,14 @@ export default function CreditosPage() {
     const dni = overrides?.dni !== undefined ? overrides.dni : dniFilter
     if (name.trim()) params.set('name', name.trim())
     if (dni.trim()) params.set('dni', dni.trim())
+    if (startDate) params.set('startDate', startDate)
+    if (endDate) params.set('endDate', endDate)
     const res = await fetch(`/api/credits?${params}`)
     const data = await res.json()
     setCredits(data.credits ?? [])
     setTotal(data.total ?? 0)
     setLoading(false)
-  }, [page, statusFilter, nameFilter, dniFilter])
+  }, [page, statusFilter, nameFilter, dniFilter, startDate, endDate])
 
   useEffect(() => { fetchCredits() }, [fetchCredits])
 
@@ -120,6 +126,17 @@ export default function CreditosPage() {
           />
         </div>
 
+        <div className="flex items-end gap-2">
+          <div className="space-y-1">
+            <Label className="text-xs text-muted-foreground flex items-center gap-1"><Calendar className="h-3 w-3"/>Desde</Label>
+            <Input type="date" className="w-36" value={startDate} onChange={e => { setStartDate(e.target.value); setPage(1) }} />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs text-muted-foreground">Hasta</Label>
+            <Input type="date" className="w-36" value={endDate} onChange={e => { setEndDate(e.target.value); setPage(1) }} />
+          </div>
+        </div>
+
         <Button variant="outline" size="icon" onClick={() => fetchCredits()}>
           <RefreshCw className="h-4 w-4" />
         </Button>
@@ -134,6 +151,7 @@ export default function CreditosPage() {
               <thead>
                 <tr className="border-b text-muted-foreground text-left">
                   <th className="py-3 pr-4 font-medium">Cliente</th>
+                  <th className="py-3 pr-4 font-medium">Registrado por</th>
                   <th className="py-3 pr-4 font-medium">Fecha</th>
                   <th className="py-3 pr-4 font-medium">Vencimiento</th>
                   <th className="py-3 pr-4 font-medium text-right">Deuda Original</th>
@@ -145,7 +163,7 @@ export default function CreditosPage() {
               </thead>
               <tbody>
                 {credits.length === 0 ? (
-                  <tr><td colSpan={8} className="text-center py-8 text-muted-foreground">No hay créditos</td></tr>
+                  <tr><td colSpan={9} className="text-center py-8 text-muted-foreground">No hay créditos</td></tr>
                 ) : credits.map(credit => {
                   const isOverdue = credit.status !== 'PAGADO'
                     && credit.promisedPaymentDate
@@ -167,6 +185,7 @@ export default function CreditosPage() {
                       <div className={`font-medium ${isOverdue ? 'text-red-700' : ''}`}>{credit.client.name}</div>
                       <div className="text-xs text-muted-foreground">{credit.client.phone ?? <span className="italic">sin teléfono</span>}</div>
                     </td>
+                    <td className="py-3 pr-4 text-xs text-muted-foreground">{credit.createdBy?.name ?? '—'}</td>
                     <td className="py-3 pr-4 text-muted-foreground">{format(new Date(credit.creditDate), 'dd/MM/yyyy')}</td>
                     <td className={`py-3 pr-4 font-medium ${isOverdue ? 'text-red-600' : 'text-muted-foreground'}`}>
                       {credit.promisedPaymentDate ? format(new Date(credit.promisedPaymentDate), 'dd/MM/yyyy') : '—'}

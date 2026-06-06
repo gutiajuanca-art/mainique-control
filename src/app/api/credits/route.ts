@@ -17,6 +17,8 @@ export async function GET(req: NextRequest) {
   const clientId = searchParams.get('clientId')
   const name = searchParams.get('name')?.trim()
   const dni = searchParams.get('dni')?.trim()
+  const startDate = searchParams.get('startDate')
+  const endDate = searchParams.get('endDate')
   const page = parseInt(searchParams.get('page') ?? '1')
   const pageSize = parseInt(searchParams.get('pageSize') ?? '20')
 
@@ -25,6 +27,12 @@ export async function GET(req: NextRequest) {
     ...(clientId ? { clientId } : {}),
     ...(name ? { client: { name: { contains: name, mode: 'insensitive' } } } : {}),
     ...(dni ? { client: { dni: { contains: dni, mode: 'insensitive' } } } : {}),
+    ...(startDate || endDate ? {
+      creditDate: {
+        ...(startDate ? { gte: new Date(startDate) } : {}),
+        ...(endDate ? { lte: new Date(endDate + 'T23:59:59') } : {}),
+      }
+    } : {}),
   }
 
   const [total, credits] = await prisma.$transaction([

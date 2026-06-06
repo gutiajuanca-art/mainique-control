@@ -275,7 +275,7 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
                       <th className="py-2 px-3 text-right font-medium text-red-600 whitespace-nowrap">Cargo</th>
                       <th className="py-2 px-3 text-right font-medium text-green-600 whitespace-nowrap">Abono</th>
                       <th className="py-2 px-3 text-right font-medium whitespace-nowrap">Saldo</th>
-                      <th className="py-2 px-3 font-medium whitespace-nowrap"></th>
+                      <th className="py-2 px-3 font-medium whitespace-nowrap w-8"></th>
                     </tr>
                   </thead>
                   <tbody>

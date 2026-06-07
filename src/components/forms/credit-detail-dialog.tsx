@@ -208,9 +208,16 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
             </div>
 
             {/* Movimientos */}
+            {(() => {
+              const visible = statement.movements.filter(m => {
+                if (m.type === 'payment') return true
+                const rc = allCredits.find(c => c.id === m.referenceId)
+                return rc?.status !== 'PAGADO'
+              })
+              return (
             <div>
               <h3 className="text-sm font-semibold mb-2 text-muted-foreground uppercase tracking-wide">
-                Movimientos ({statement.movements.length})
+                Movimientos ({visible.length})
               </h3>
               <div className="border rounded-lg overflow-x-auto">
                 <table className="min-w-full text-xs">
@@ -221,13 +228,12 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
                       <th className="py-2 px-3 text-left font-medium whitespace-nowrap">Descripción</th>
                       <th className="py-2 px-3 text-right font-medium text-red-600 whitespace-nowrap">Cargo</th>
                       <th className="py-2 px-3 text-right font-medium text-green-600 whitespace-nowrap">Abono</th>
-                      <th className="py-2 px-3 text-right font-medium whitespace-nowrap">Saldo</th>
                       <th className="py-2 px-3 font-medium whitespace-nowrap w-16"></th>
                       <th className="py-2 px-3 font-medium whitespace-nowrap w-8"></th>
                     </tr>
                   </thead>
                   <tbody>
-                    {statement.movements.map((m, i) => {
+                    {visible.map((m, i) => {
                       const rowCredit = m.type === 'credit'
                         ? allCredits.find(c => c.id === m.referenceId) ?? null
                         : null
@@ -253,9 +259,6 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
                           </td>
                           <td className="py-2 px-3 text-right text-green-600 font-medium whitespace-nowrap">
                             {m.credit > 0 ? fmt(m.credit) : '—'}
-                          </td>
-                          <td className={`py-2 px-3 text-right font-semibold whitespace-nowrap ${m.balance > 0 ? 'text-orange-700' : 'text-gray-500'}`}>
-                            {fmt(m.balance)}
                           </td>
                           <td className="py-2 px-3 w-16">
                             {canPay && (
@@ -299,15 +302,17 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
                         </tr>
                       )
                     })}
-                    {statement.movements.length === 0 && (
+                    {visible.length === 0 && (
                       <tr>
-                        <td colSpan={8} className="py-6 text-center text-muted-foreground">Sin movimientos</td>
+                        <td colSpan={7} className="py-6 text-center text-muted-foreground">Sin movimientos pendientes</td>
                       </tr>
                     )}
                   </tbody>
                 </table>
               </div>
             </div>
+              )
+            })()}
 
             {/* Resumen */}
             <div className="grid grid-cols-3 gap-3">

@@ -107,6 +107,7 @@ model Client {
   phone     String?
   email     String?
   address   String?
+  clientType String   @default("persona")
   isDebtor  Boolean  @default(false)
   notes     String?
   isActive  Boolean  @default(true)

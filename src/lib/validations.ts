@@ -53,6 +53,7 @@ export const createClientSchema = z.discriminatedUnion('clientType', [
 
 export const updateClientSchema = z.object({
   name: z.string().min(2, 'El nombre debe tener al menos 2 caracteres').max(200).optional(),
+  clientType: z.enum(['persona', 'entidad']).optional(),
   dni: z.string().length(8, 'El DNI debe tener 8 dígitos').nullable().optional().or(z.literal('')),
   ruc: z.string().length(11, 'El RUC debe tener 11 dígitos').nullable().optional().or(z.literal('')),
   phone: z.string().max(9).nullable().optional().or(z.literal('')),

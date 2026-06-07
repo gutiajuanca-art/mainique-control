@@ -30,11 +30,58 @@ interface Credit {
   createdBy: { name: string }
 }
 
+const STATUS_ORDER: Record<string, number> = { MOROSO: 0, VENCIDO: 1, PARCIAL: 2, PENDIENTE: 3, PAGADO: 4 }
+
+interface ClientGroup {
+  clientId: string
+  client: Credit['client']
+  totalOriginal: number
+  totalPaid: number
+  totalPending: number
+  worstStatus: Credit['status']
+  creditCount: number
+  pendingCount: number
+  latestDate: string
+  credits: Credit[]
+}
+
+function groupByClient(credits: Credit[]): ClientGroup[] {
+  const map = new Map<string, ClientGroup>()
+  for (const c of credits) {
+    const existing = map.get(c.clientId)
+    if (!existing) {
+      map.set(c.clientId, {
+        clientId: c.clientId,
+        client: c.client,
+        totalOriginal: c.originalAmount,
+        totalPaid: c.paidAmount,
+        totalPending: c.pendingAmount,
+        worstStatus: c.status,
+        creditCount: 1,
+        pendingCount: c.status !== 'PAGADO' ? 1 : 0,
+        latestDate: c.creditDate,
+        credits: [c],
+      })
+    } else {
+      existing.totalOriginal += c.originalAmount
+      existing.totalPaid += c.paidAmount
+      existing.totalPending += c.pendingAmount
+      existing.creditCount++
+      if (c.status !== 'PAGADO') existing.pendingCount++
+      if ((STATUS_ORDER[c.status] ?? 99) < (STATUS_ORDER[existing.worstStatus] ?? 99)) {
+        existing.worstStatus = c.status
+      }
+      if (c.creditDate > existing.latestDate) existing.latestDate = c.creditDate
+      existing.credits.push(c)
+    }
+  }
+  return Array.from(map.values())
+}
+
 export default function CreditosPage() {
   const [credits, setCredits] = useState<Credit[]>([])
   const [loading, setLoading] = useState(true)
   const [total, setTotal] = useState(0)
-  const [page, setPage] = useState(1)
   const [statusFilter, setStatusFilter] = useState('all')
   const [nameFilter, setNameFilter] = useState('')
   const [dniFilter, setDniFilter] = useState('')
@@ -45,12 +92,9 @@ export default function CreditosPage() {
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const fetchCredits = useCallback(async (overrides?: { name?: string; dni?: string; pg?: number }) => {
+  const fetchCredits = useCallback(async (overrides?: { name?: string; dni?: string }) => {
     setLoading(true)
-    const params = new URLSearchParams({
-      page: (overrides?.pg ?? page).toString(),
-      pageSize: '20',
-    })
+    const params = new URLSearchParams({ pageSize: '200' })
     if (statusFilter !== 'all') params.set('status', statusFilter)
     const name = overrides?.name !== undefined ? overrides.name : nameFilter
     const dni = overrides?.dni !== undefined ? overrides.dni : dniFilter
@@ -63,35 +107,35 @@ export default function CreditosPage() {
     setCredits(data.credits ?? [])
     setTotal(data.total ?? 0)
     setLoading(false)
-  }, [page, statusFilter, nameFilter, dniFilter, startDate, endDate])
+  }, [statusFilter, nameFilter, dniFilter, startDate, endDate])
 
   useEffect(() => { fetchCredits() }, [fetchCredits])
 
   const handleNameChange = (v: string) => {
     setNameFilter(v)
-    setPage(1)
     if (debounceRef.current) clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(() => fetchCredits({ name: v, pg: 1 }), 350)
+    debounceRef.current = setTimeout(() => fetchCredits({ name: v }), 350)
   }
 
   const handleDniChange = (v: string) => {
     setDniFilter(v)
-    setPage(1)
     if (debounceRef.current) clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(() => fetchCredits({ dni: v, pg: 1 }), 350)
+    debounceRef.current = setTimeout(() => fetchCredits({ dni: v }), 350)
   }
+
+  const groups = groupByClient(credits)
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">Créditos</h1>
-          <p className="text-muted-foreground text-sm">{total} registros</p>
+          <p className="text-muted-foreground text-sm">{groups.length} clientes · {total} créditos</p>
         </div>
       </div>
 
       <div className="flex flex-wrap gap-3 items-center">
-        <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v ?? 'all'); setPage(1) }}>
+        <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? 'all')}>
           <SelectTrigger className="w-44">
             <SelectValue placeholder="Estado" />
           </SelectTrigger>
@@ -107,33 +151,24 @@ export default function CreditosPage() {
 
         <div className="relative">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            className="pl-8 w-48"
-            placeholder="Buscar por nombre..."
-            value={nameFilter}
-            onChange={e => handleNameChange(e.target.value)}
-          />
+          <Input className="pl-8 w-48" placeholder="Buscar por nombre..."
+            value={nameFilter} onChange={e => handleNameChange(e.target.value)} />
         </div>
 
         <div className="relative">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            className="pl-8 w-36"
-            placeholder="Buscar por DNI..."
-            value={dniFilter}
-            maxLength={8}
-            onChange={e => handleDniChange(e.target.value)}
-          />
+          <Input className="pl-8 w-36" placeholder="Buscar por DNI..."
+            value={dniFilter} maxLength={8} onChange={e => handleDniChange(e.target.value)} />
         </div>
 
         <div className="flex items-end gap-2">
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground flex items-center gap-1"><Calendar className="h-3 w-3"/>Desde</Label>
-            <Input type="date" className="w-36" value={startDate} onChange={e => { setStartDate(e.target.value); setPage(1) }} />
+            <Input type="date" className="w-36" value={startDate} onChange={e => setStartDate(e.target.value)} />
           </div>
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">Hasta</Label>
-            <Input type="date" className="w-36" value={endDate} onChange={e => { setEndDate(e.target.value); setPage(1) }} />
+            <Input type="date" className="w-36" value={endDate} onChange={e => setEndDate(e.target.value)} />
           </div>
         </div>
 
@@ -143,7 +178,7 @@ export default function CreditosPage() {
       </div>
 
       <Card>
-        <CardContent className="pt-4">
+        <CardContent className="pt-4 overflow-x-auto">
           {loading ? (
             <div className="space-y-3">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-14" />)}</div>
           ) : (
@@ -151,9 +186,7 @@ export default function CreditosPage() {
               <thead>
                 <tr className="border-b text-muted-foreground text-left">
                   <th className="py-3 pr-4 font-medium">Cliente</th>
-                  <th className="py-3 pr-4 font-medium">Registrado por</th>
-                  <th className="py-3 pr-4 font-medium">Fecha</th>
-                  <th className="py-3 pr-4 font-medium">Vencimiento</th>
+                  <th className="py-3 pr-4 font-medium">Créditos</th>
                   <th className="py-3 pr-4 font-medium text-right">Deuda Original</th>
                   <th className="py-3 pr-4 font-medium text-right">Pagado</th>
                   <th className="py-3 pr-4 font-medium text-right">Saldo</th>
@@ -162,81 +195,64 @@ export default function CreditosPage() {
                 </tr>
               </thead>
               <tbody>
-                {credits.length === 0 ? (
-                  <tr><td colSpan={9} className="text-center py-8 text-muted-foreground">No hay créditos</td></tr>
-                ) : credits.map(credit => {
-                  const isOverdue = credit.status !== 'PAGADO'
-                    && credit.promisedPaymentDate
-                    && new Date(credit.promisedPaymentDate) < new Date()
-
-                  const phone = credit.client.phone?.replace(/\D/g, '')
-                  const duePart = credit.promisedPaymentDate
-                    ? ` Su fecha de pago acordada es el ${format(new Date(credit.promisedPaymentDate), 'dd/MM/yyyy')}.`
-                    : ''
+                {groups.length === 0 ? (
+                  <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">No hay créditos</td></tr>
+                ) : groups.map(g => {
+                  const isOverdue = g.worstStatus === 'VENCIDO' || g.worstStatus === 'MOROSO'
+                  const phone = g.client.phone?.replace(/\D/g, '')
                   const waMsg = phone
                     ? `https://wa.me/51${phone}?text=${encodeURIComponent(
-                        `Hola ${credit.client.name}, le recordamos que tiene un saldo pendiente de ${fmt(credit.pendingAmount)} en Grifo Mainique E.I.R.L.${duePart} Para cualquier consulta comuníquese al +51 941913091. Gracias.`
+                        `Hola ${g.client.name}, le recordamos que tiene un saldo pendiente de ${fmt(g.totalPending)} en Grifo Mainique E.I.R.L. Para cualquier consulta comuníquese al +51 941913091. Gracias.`
                       )}`
                     : null
 
+                  // Use oldest pending credit for direct payment
+                  const oldestPending = g.credits
+                    .filter(c => c.status !== 'PAGADO')
+                    .sort((a, b) => a.creditDate.localeCompare(b.creditDate))[0] ?? null
+
                   return (
-                  <tr key={credit.id} className={`border-b last:border-0 ${isOverdue ? 'bg-red-50 hover:bg-red-100' : 'hover:bg-muted/30'}`}>
-                    <td className="py-3 pr-4">
-                      <div className={`font-medium ${isOverdue ? 'text-red-700' : ''}`}>{credit.client.name}</div>
-                      <div className="text-xs text-muted-foreground">{credit.client.phone ?? <span className="italic">sin teléfono</span>}</div>
-                    </td>
-                    <td className="py-3 pr-4 text-xs text-muted-foreground">{credit.createdBy?.name ?? '—'}</td>
-                    <td className="py-3 pr-4 text-muted-foreground">{format(new Date(credit.creditDate), 'dd/MM/yyyy')}</td>
-                    <td className={`py-3 pr-4 font-medium ${isOverdue ? 'text-red-600' : 'text-muted-foreground'}`}>
-                      {credit.promisedPaymentDate ? format(new Date(credit.promisedPaymentDate), 'dd/MM/yyyy') : '—'}
-                      {isOverdue && <span className="ml-1 text-xs">(VENCIDO)</span>}
-                    </td>
-                    <td className="py-3 pr-4 text-right">{fmt(credit.originalAmount)}</td>
-                    <td className="py-3 pr-4 text-right text-green-600">{fmt(credit.paidAmount)}</td>
-                    <td className={`py-3 pr-4 text-right font-semibold ${isOverdue ? 'text-red-700' : ''}`}>{fmt(credit.pendingAmount)}</td>
-                    <td className="py-3 pr-4"><CreditStatusBadge status={credit.status} /></td>
-                    <td className="py-3">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <Button
-                          variant="outline" size="sm"
-                          className="h-7 text-xs text-blue-700 border-blue-300 hover:bg-blue-50"
-                          onClick={() => setDetail(credit)}
-                        >
-                          <FileText className="h-3 w-3 mr-1" />
-                          Detalles
-                        </Button>
-                        {credit.status !== 'PAGADO' && (
-                          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setSelected(credit)}>
-                            <DollarSign className="h-3 w-3 mr-1" />
-                            Pagar
+                    <tr key={g.clientId} className={`border-b last:border-0 ${isOverdue ? 'bg-red-50 hover:bg-red-100' : 'hover:bg-muted/30'}`}>
+                      <td className="py-3 pr-4">
+                        <div className={`font-medium ${isOverdue ? 'text-red-700' : ''}`}>{g.client.name}</div>
+                        <div className="text-xs text-muted-foreground">{g.client.phone ?? <span className="italic">sin teléfono</span>}</div>
+                      </td>
+                      <td className="py-3 pr-4 text-xs text-muted-foreground">
+                        {g.creditCount} crédito{g.creditCount !== 1 ? 's' : ''}
+                        {g.pendingCount > 0 && <span className="ml-1 text-orange-600">({g.pendingCount} pend.)</span>}
+                      </td>
+                      <td className="py-3 pr-4 text-right">{fmt(g.totalOriginal)}</td>
+                      <td className="py-3 pr-4 text-right text-green-600">{fmt(g.totalPaid)}</td>
+                      <td className={`py-3 pr-4 text-right font-semibold ${isOverdue ? 'text-red-700' : ''}`}>{fmt(g.totalPending)}</td>
+                      <td className="py-3 pr-4"><CreditStatusBadge status={g.worstStatus} /></td>
+                      <td className="py-3">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Button variant="outline" size="sm"
+                            className="h-7 text-xs text-blue-700 border-blue-300 hover:bg-blue-50"
+                            onClick={() => setDetail(g.credits[0])}>
+                            <FileText className="h-3 w-3 mr-1" />Detalles
                           </Button>
-                        )}
-                        {credit.status !== 'PAGADO' && waMsg && (
-                          <a href={waMsg} target="_blank" rel="noreferrer">
-                            <Button variant="outline" size="sm"
-                              className="h-7 text-xs text-green-700 border-green-300 hover:bg-green-50 hover:text-green-800">
-                              <MessageCircle className="h-3 w-3 mr-1" />
-                              Recordar
+                          {oldestPending && (
+                            <Button variant="outline" size="sm" className="h-7 text-xs"
+                              onClick={() => setSelected(oldestPending)}>
+                              <DollarSign className="h-3 w-3 mr-1" />Pagar
                             </Button>
-                          </a>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
+                          )}
+                          {g.totalPending > 0 && waMsg && (
+                            <a href={waMsg} target="_blank" rel="noreferrer">
+                              <Button variant="outline" size="sm"
+                                className="h-7 text-xs text-green-700 border-green-300 hover:bg-green-50 hover:text-green-800">
+                                <MessageCircle className="h-3 w-3 mr-1" />Recordar
+                              </Button>
+                            </a>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
                   )
                 })}
               </tbody>
             </table>
-          )}
-
-          {total > 20 && (
-            <div className="flex items-center justify-between mt-4">
-              <p className="text-sm text-muted-foreground">Página {page} de {Math.ceil(total / 20)}</p>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setPage(p => p - 1)}>Anterior</Button>
-                <Button variant="outline" size="sm" disabled={page * 20 >= total} onClick={() => setPage(p => p + 1)}>Siguiente</Button>
-              </div>
-            </div>
           )}
         </CardContent>
       </Card>

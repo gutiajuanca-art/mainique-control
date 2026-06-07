@@ -24,7 +24,7 @@ type UpdateClientInput = z.infer<typeof updateClientSchema>
 interface Client {
   id: string; name: string; dni: string | null; ruc: string | null
   phone: string | null; isDebtor: boolean; isActive: boolean
-  address: string | null; notes: string | null
+  address: string | null; notes: string | null; clientType: string
 }
 
 export default function ClientesPage() {
@@ -113,6 +113,7 @@ export default function ClientesPage() {
               <thead>
                 <tr className="border-b text-muted-foreground text-left">
                   <th className="py-3 pr-4 font-medium">Nombre</th>
+                  <th className="py-3 pr-4 font-medium">Tipo</th>
                   <th className="py-3 pr-4 font-medium">DNI</th>
                   <th className="py-3 pr-4 font-medium">RUC</th>
                   <th className="py-3 pr-4 font-medium">Teléfono</th>
@@ -122,12 +123,17 @@ export default function ClientesPage() {
               </thead>
               <tbody>
                 {clients.length === 0 ? (
-                  <tr><td colSpan={6} className="text-center py-8 text-muted-foreground">No hay clientes registrados</td></tr>
+                  <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">No hay clientes registrados</td></tr>
                 ) : clients.map(client => (
                   <tr key={client.id} className={`border-b last:border-0 ${!client.isActive ? 'opacity-50' : 'hover:bg-muted/30'}`}>
                     <td className="py-3 pr-4 font-medium">
                       {client.name}
                       {!client.isActive && <span className="ml-2 text-xs text-muted-foreground">(inactivo)</span>}
+                    </td>
+                    <td className="py-3 pr-4">
+                      <Badge variant="outline" className={`text-xs ${client.clientType === 'entidad' ? 'border-purple-300 text-purple-700 bg-purple-50' : 'border-blue-300 text-blue-700 bg-blue-50'}`}>
+                        {client.clientType === 'entidad' ? 'Entidad' : 'Persona'}
+                      </Badge>
                     </td>
                     <td className="py-3 pr-4 text-muted-foreground">{client.dni ?? '—'}</td>
                     <td className="py-3 pr-4 text-muted-foreground">{client.ruc ?? '—'}</td>
@@ -271,10 +277,11 @@ function NewClientDialog({ onClose, onSuccess }: { onClose: () => void; onSucces
 
 function EditClientDialog({ client, onClose, onSuccess }: { client: Client; onClose: () => void; onSuccess: () => void }) {
   const [loading, setLoading] = useState(false)
-  const { register, handleSubmit } = useForm<UpdateClientInput>({
+  const { register, handleSubmit, watch, setValue } = useForm<UpdateClientInput>({
     resolver: zodResolver(updateClientSchema),
     defaultValues: {
       name: client.name,
+      clientType: (client.clientType as 'persona' | 'entidad') ?? 'persona',
       dni: client.dni ?? '',
       ruc: client.ruc ?? '',
       phone: client.phone ?? '',
@@ -282,6 +289,7 @@ function EditClientDialog({ client, onClose, onSuccess }: { client: Client; onCl
       notes: client.notes ?? '',
     },
   })
+  const clientType = watch('clientType') as 'persona' | 'entidad'
 
   const onSubmit = async (data: UpdateClientInput) => {
     setLoading(true)
@@ -307,6 +315,20 @@ function EditClientDialog({ client, onClose, onSuccess }: { client: Client; onCl
       <DialogContent className="w-[95vw] sm:max-w-md">
         <DialogHeader><DialogTitle>Editar Cliente — {client.name}</DialogTitle></DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <div className="space-y-2">
+            <Label>Tipo</Label>
+            <div className="flex gap-3">
+              {(['persona', 'entidad'] as const).map(t => (
+                <button key={t} type="button"
+                  onClick={() => setValue('clientType', t)}
+                  className={`flex-1 py-2 px-3 rounded-md border text-sm font-medium transition-colors ${
+                    clientType === t ? 'bg-primary text-primary-foreground border-primary' : 'bg-background border-input hover:bg-muted'
+                  }`}>
+                  {t === 'persona' ? 'Persona natural' : 'Entidad / Empresa'}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="space-y-2">
             <Label>Nombre *</Label>
             <Input {...register('name')} />

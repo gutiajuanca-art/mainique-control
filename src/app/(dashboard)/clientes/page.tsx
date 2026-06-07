@@ -12,8 +12,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Label } from '@/components/ui/label'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { createClientSchema, updateClientSchema, CreateClientInput } from '@/lib/validations'
+import { createClientSchema, updateClientSchema } from '@/lib/validations'
 import type { z } from 'zod'
+type CreateClientInput = z.infer<typeof createClientSchema>
 import { useSession } from 'next-auth/react'
 import { can } from '@/lib/permissions'
 import type { UserRole } from '@prisma/client'
@@ -188,9 +189,11 @@ export default function ClientesPage() {
 
 function NewClientDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
   const [loading, setLoading] = useState(false)
-  const { register, handleSubmit, formState: { errors } } = useForm<CreateClientInput>({
+  const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<CreateClientInput>({
     resolver: zodResolver(createClientSchema),
+    defaultValues: { clientType: 'persona' } as CreateClientInput,
   })
+  const clientType = watch('clientType' as never) as 'persona' | 'entidad'
 
   const onSubmit = async (data: CreateClientInput) => {
     setLoading(true)
@@ -210,20 +213,42 @@ function NewClientDialog({ onClose, onSuccess }: { onClose: () => void; onSucces
         <DialogHeader><DialogTitle>Nuevo Cliente</DialogTitle></DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
+            <Label>Tipo *</Label>
+            <div className="flex gap-3">
+              {(['persona', 'entidad'] as const).map(t => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setValue('clientType' as never, t as never)}
+                  className={`flex-1 py-2 px-3 rounded-md border text-sm font-medium transition-colors ${
+                    clientType === t
+                      ? 'bg-primary text-primary-foreground border-primary'
+                      : 'bg-background border-input hover:bg-muted'
+                  }`}
+                >
+                  {t === 'persona' ? 'Persona natural' : 'Entidad / Empresa'}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-2">
             <Label>Nombre *</Label>
-            <Input {...register('name')} placeholder="Juan Pérez" />
-            {errors.name && <p className="text-xs text-red-500">{errors.name.message}</p>}
+            <Input {...register('name')} placeholder={clientType === 'persona' ? 'Juan Pérez' : 'Municipalidad de...'} />
+            {(errors as { name?: { message?: string } }).name && <p className="text-xs text-red-500">{(errors as { name?: { message?: string } }).name?.message}</p>}
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          {clientType === 'persona' ? (
             <div className="space-y-2">
-              <Label>DNI</Label>
+              <Label>DNI *</Label>
               <Input {...register('dni')} placeholder="12345678" maxLength={8} />
+              {(errors as { dni?: { message?: string } }).dni && <p className="text-xs text-red-500">{(errors as { dni?: { message?: string } }).dni?.message}</p>}
             </div>
+          ) : (
             <div className="space-y-2">
-              <Label>RUC</Label>
+              <Label>RUC *</Label>
               <Input {...register('ruc')} placeholder="20XXXXXXXXX" maxLength={11} />
+              {(errors as { ruc?: { message?: string } }).ruc && <p className="text-xs text-red-500">{(errors as { ruc?: { message?: string } }).ruc?.message}</p>}
             </div>
-          </div>
+          )}
           <div className="space-y-2">
             <Label>Teléfono</Label>
             <Input {...register('phone')} placeholder="999 999 999" maxLength={9} />

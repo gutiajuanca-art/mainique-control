@@ -28,15 +28,28 @@ export const loginSchema = z.object({
 
 // ─── Client Schemas ────────────────────────────────────────────────────────
 
-export const createClientSchema = z.object({
-  name: z.string().min(2, 'El nombre debe tener al menos 2 caracteres').max(200),
-  dni: z.string().length(8, 'El DNI debe tener 8 dígitos').optional().or(z.literal('')),
-  ruc: z.string().length(11, 'El RUC debe tener 11 dígitos').optional().or(z.literal('')),
-  phone: z.string().max(9, 'El celular debe tener máximo 9 dígitos').optional().or(z.literal('')),
-  email: z.string().email().optional().or(z.literal('')),
-  address: z.string().max(300).optional().or(z.literal('')),
-  notes: z.string().max(500).optional().or(z.literal('')),
-})
+export const createClientSchema = z.discriminatedUnion('clientType', [
+  z.object({
+    clientType: z.literal('persona'),
+    name: z.string().min(2, 'El nombre debe tener al menos 2 caracteres').max(200),
+    dni: z.string().length(8, 'El DNI debe tener 8 dígitos'),
+    ruc: z.string().length(11).optional().or(z.literal('')),
+    phone: z.string().max(9).optional().or(z.literal('')),
+    email: z.string().email().optional().or(z.literal('')),
+    address: z.string().max(300).optional().or(z.literal('')),
+    notes: z.string().max(500).optional().or(z.literal('')),
+  }),
+  z.object({
+    clientType: z.literal('entidad'),
+    name: z.string().min(2, 'El nombre de la entidad debe tener al menos 2 caracteres').max(200),
+    ruc: z.string().length(11, 'El RUC debe tener 11 dígitos'),
+    dni: z.string().length(8).optional().or(z.literal('')),
+    phone: z.string().max(9).optional().or(z.literal('')),
+    email: z.string().email().optional().or(z.literal('')),
+    address: z.string().max(300).optional().or(z.literal('')),
+    notes: z.string().max(500).optional().or(z.literal('')),
+  }),
+])
 
 export const updateClientSchema = z.object({
   name: z.string().min(2, 'El nombre debe tener al menos 2 caracteres').max(200).optional(),
@@ -76,7 +89,7 @@ export const updateProductSchema = z.object({
 
 export const inlineClientSchema = z.object({
   name: z.string().min(2, 'El nombre debe tener al menos 2 caracteres').max(200),
-  dni: z.string().length(8, 'El DNI debe tener 8 dígitos').optional().or(z.literal('')),
+  dni: z.string().length(8, 'El DNI debe tener 8 dígitos'),
   phone: z.string().max(9, 'El celular debe tener máximo 9 dígitos').optional().or(z.literal('')),
 })
 

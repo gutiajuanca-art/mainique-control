@@ -483,7 +483,7 @@ export function LegacySaleDialog({ open, onClose, onSuccess }: Props) {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs">DNI</Label>
+                <Label className="text-xs">DNI *</Label>
                 <Input {...register('clientData.dni')} placeholder="12345678" maxLength={8} autoComplete="off" />
               </div>
               <div className="space-y-1">

@@ -538,7 +538,7 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-xs">DNI</Label>
+                  <Label className="text-xs">DNI *</Label>
                   <Input {...register('clientData.dni')} placeholder="12345678" maxLength={8} autoComplete="off" />
                   {errors.clientData?.dni && <p className="text-xs text-red-500">{errors.clientData.dni.message}</p>}
                 </div>

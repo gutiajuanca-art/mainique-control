@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Datos inválidos', details: parsed.error.flatten() }, { status: 422 })
   }
 
-  const { dni, ruc, ...rest } = parsed.data
+  const { dni, ruc, clientType, ...rest } = parsed.data as typeof parsed.data & { clientType: string }
   const client = await prisma.client.create({
     data: {
       ...rest,

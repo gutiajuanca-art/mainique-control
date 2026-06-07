@@ -193,7 +193,8 @@ function NewClientDialog({ onClose, onSuccess }: { onClose: () => void; onSucces
     resolver: zodResolver(createClientSchema),
     defaultValues: { clientType: 'persona' } as CreateClientInput,
   })
-  const clientType = watch('clientType' as never) as 'persona' | 'entidad'
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const clientType = (watch as any)('clientType') as 'persona' | 'entidad'
 
   const onSubmit = async (data: CreateClientInput) => {
     setLoading(true)
@@ -219,7 +220,8 @@ function NewClientDialog({ onClose, onSuccess }: { onClose: () => void; onSucces
                 <button
                   key={t}
                   type="button"
-                  onClick={() => setValue('clientType' as never, t as never)}
+                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                  onClick={() => (setValue as any)('clientType', t)}
                   className={`flex-1 py-2 px-3 rounded-md border text-sm font-medium transition-colors ${
                     clientType === t
                       ? 'bg-primary text-primary-foreground border-primary'

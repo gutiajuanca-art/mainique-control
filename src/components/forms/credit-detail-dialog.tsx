@@ -208,16 +208,9 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
             </div>
 
             {/* Movimientos */}
-            {(() => {
-              const visible = statement.movements.filter(m => {
-                if (m.type === 'payment') return true
-                const rc = allCredits.find(c => c.id === m.referenceId)
-                return rc?.status !== 'PAGADO'
-              })
-              return (
             <div>
               <h3 className="text-sm font-semibold mb-2 text-muted-foreground uppercase tracking-wide">
-                Movimientos ({visible.length})
+                Movimientos ({statement.movements.length})
               </h3>
               <div className="border rounded-lg overflow-x-auto">
                 <table className="min-w-full text-xs">
@@ -233,13 +226,13 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
                     </tr>
                   </thead>
                   <tbody>
-                    {visible.map((m, i) => {
+                    {statement.movements.map((m, i) => {
                       const rowCredit = m.type === 'credit'
                         ? allCredits.find(c => c.id === m.referenceId) ?? null
                         : null
                       const canPay = rowCredit !== null && rowCredit.status !== 'PAGADO'
                       return (
-                        <tr key={i} className="border-b last:border-0 hover:bg-muted/20">
+                        <tr key={i} className={`border-b last:border-0 hover:bg-muted/20 ${m.type === 'payment' ? 'bg-green-50/40' : ''}`}>
                           <td className="py-2 px-3 text-muted-foreground whitespace-nowrap">
                             {format(new Date(m.date), 'dd/MM/yy HH:mm', { locale: es })}
                           </td>
@@ -302,17 +295,15 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
                         </tr>
                       )
                     })}
-                    {visible.length === 0 && (
+                    {statement.movements.length === 0 && (
                       <tr>
-                        <td colSpan={7} className="py-6 text-center text-muted-foreground">Sin movimientos pendientes</td>
+                        <td colSpan={7} className="py-6 text-center text-muted-foreground">Sin movimientos</td>
                       </tr>
                     )}
                   </tbody>
                 </table>
               </div>
             </div>
-              )
-            })()}
 
             {/* Resumen */}
             <div className="grid grid-cols-3 gap-3">

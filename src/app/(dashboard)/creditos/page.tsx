@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { format } from 'date-fns'
-import { RefreshCw, DollarSign, MessageCircle, FileText, Search, Calendar } from 'lucide-react'
+import { RefreshCw, MessageCircle, FileText, Search, Calendar } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,7 +11,6 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CreditStatusBadge } from '@/components/dashboard/credit-status-badge'
-import { RegisterPaymentDialog } from '@/components/forms/register-payment-dialog'
 import { CreditDetailDialog } from '@/components/forms/credit-detail-dialog'
 
 const fmt = (n: number) => new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(n)
@@ -89,7 +88,6 @@ export default function CreditosPage() {
   const [dniFilter, setDniFilter] = useState('')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
-  const [selected, setSelected] = useState<Credit | null>(null)
   const [detail, setDetail] = useState<Credit | null>(null)
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -208,11 +206,6 @@ export default function CreditosPage() {
                       )}`
                     : null
 
-                  // Use oldest pending credit for direct payment
-                  const oldestPending = g.credits
-                    .filter(c => c.status !== 'PAGADO')
-                    .sort((a, b) => a.creditDate.localeCompare(b.creditDate))[0] ?? null
-
                   return (
                     <tr key={g.clientId} className={`border-b last:border-0 ${isOverdue ? 'bg-red-50 hover:bg-red-100' : 'hover:bg-muted/30'}`}>
                       <td className="py-3 pr-4">
@@ -234,12 +227,6 @@ export default function CreditosPage() {
                             onClick={() => setDetail(g.credits[0])}>
                             <FileText className="h-3 w-3 mr-1" />Detalles
                           </Button>
-                          {oldestPending && (
-                            <Button variant="outline" size="sm" className="h-7 text-xs"
-                              onClick={() => setSelected(oldestPending)}>
-                              <DollarSign className="h-3 w-3 mr-1" />Pagar
-                            </Button>
-                          )}
                           {g.totalPending > 0 && waMsg && (
                             <a href={waMsg} target="_blank" rel="noreferrer">
                               <Button variant="outline" size="sm"
@@ -258,14 +245,6 @@ export default function CreditosPage() {
           )}
         </CardContent>
       </Card>
-
-      {selected && (
-        <RegisterPaymentDialog
-          credit={selected}
-          onClose={() => setSelected(null)}
-          onSuccess={() => { setSelected(null); fetchCredits(); toast.success('Pago registrado') }}
-        />
-      )}
 
       {detail && (
         <CreditDetailDialog

@@ -3,12 +3,12 @@
 import { useEffect, useState, useRef } from 'react'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { FileText, TrendingDown, TrendingUp, Loader2, Printer, Trash2, User } from 'lucide-react'
+import { FileText, TrendingDown, TrendingUp, Loader2, Printer, Trash2, User, DollarSign } from 'lucide-react'
 import { toast } from 'sonner'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { CreditStatusBadge } from '@/components/dashboard/credit-status-badge'
+import { RegisterPaymentDialog } from './register-payment-dialog'
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(n)
@@ -64,6 +64,7 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
   const [allCredits, setAllCredits] = useState<Credit[]>([])
   const [loading, setLoading] = useState(true)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [payingCredit, setPayingCredit] = useState<Credit | null>(null)
   const printRef = useRef<HTMLDivElement>(null)
 
   const load = async () => {
@@ -155,14 +156,10 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
     setTimeout(() => { printWindow.print(); printWindow.close() }, 300)
   }
 
-  const METHOD_LABELS: Record<string, string> = {
-    EFECTIVO: 'Efectivo', YAPE: 'Yape', BCP: 'BCP', BBVA: 'BBVA',
-    BANCO_NACION: 'B. Nación', OTROS: 'Otros',
-  }
-
   const otherNames = (statement?.alternativeNames ?? []).filter(n => n !== credit.client.name)
 
   return (
+    <>
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="w-[95vw] sm:max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
@@ -210,6 +207,108 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
               </Button>
             </div>
 
+            {/* Movimientos */}
+            <div>
+              <h3 className="text-sm font-semibold mb-2 text-muted-foreground uppercase tracking-wide">
+                Movimientos ({statement.movements.length})
+              </h3>
+              <div className="border rounded-lg overflow-x-auto">
+                <table className="min-w-full text-xs">
+                  <thead className="bg-muted/50">
+                    <tr className="border-b">
+                      <th className="py-2 px-3 text-left font-medium whitespace-nowrap">Fecha / Hora</th>
+                      <th className="py-2 px-3 text-left font-medium whitespace-nowrap">Registrado por</th>
+                      <th className="py-2 px-3 text-left font-medium whitespace-nowrap">Descripción</th>
+                      <th className="py-2 px-3 text-right font-medium text-red-600 whitespace-nowrap">Cargo</th>
+                      <th className="py-2 px-3 text-right font-medium text-green-600 whitespace-nowrap">Abono</th>
+                      <th className="py-2 px-3 text-right font-medium whitespace-nowrap">Saldo</th>
+                      <th className="py-2 px-3 font-medium whitespace-nowrap w-16"></th>
+                      <th className="py-2 px-3 font-medium whitespace-nowrap w-8"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {statement.movements.map((m, i) => {
+                      const rowCredit = m.type === 'credit'
+                        ? allCredits.find(c => c.id === m.referenceId) ?? null
+                        : null
+                      const canPay = rowCredit !== null && rowCredit.status !== 'PAGADO'
+                      return (
+                        <tr key={i} className="border-b last:border-0 hover:bg-muted/20">
+                          <td className="py-2 px-3 text-muted-foreground whitespace-nowrap">
+                            {format(new Date(m.date), 'dd/MM/yy HH:mm', { locale: es })}
+                          </td>
+                          <td className="py-2 px-3 text-muted-foreground whitespace-nowrap">
+                            {m.createdBy}
+                          </td>
+                          <td className="py-2 px-3 whitespace-nowrap">
+                            <span className="flex items-center gap-1">
+                              {m.type === 'credit'
+                                ? <TrendingDown className="h-3 w-3 text-red-500 shrink-0" />
+                                : <TrendingUp className="h-3 w-3 text-green-500 shrink-0" />}
+                              {m.description}
+                            </span>
+                          </td>
+                          <td className="py-2 px-3 text-right text-red-600 font-medium whitespace-nowrap">
+                            {m.debit > 0 ? fmt(m.debit) : '—'}
+                          </td>
+                          <td className="py-2 px-3 text-right text-green-600 font-medium whitespace-nowrap">
+                            {m.credit > 0 ? fmt(m.credit) : '—'}
+                          </td>
+                          <td className={`py-2 px-3 text-right font-semibold whitespace-nowrap ${m.balance > 0 ? 'text-orange-700' : 'text-gray-500'}`}>
+                            {fmt(m.balance)}
+                          </td>
+                          <td className="py-2 px-3 w-16">
+                            {canPay && (
+                              <Button
+                                variant="outline" size="sm"
+                                className="h-6 text-xs text-blue-700 border-blue-300 hover:bg-blue-50 px-2 gap-1"
+                                onClick={() => setPayingCredit(rowCredit)}
+                              >
+                                <DollarSign className="h-3 w-3" />Pagar
+                              </Button>
+                            )}
+                          </td>
+                          <td className="py-2 px-3 w-8">
+                            {m.type === 'payment' && m.paymentId && (
+                              <Button
+                                variant="ghost" size="icon"
+                                className="h-6 w-6 text-red-400 hover:text-red-600 hover:bg-red-50"
+                                disabled={deletingId === m.paymentId}
+                                onClick={() => handleDeletePayment(m.paymentId!)}
+                                title="Eliminar pago"
+                              >
+                                {deletingId === m.paymentId
+                                  ? <Loader2 className="h-3 w-3 animate-spin" />
+                                  : <Trash2 className="h-3 w-3" />}
+                              </Button>
+                            )}
+                            {m.type === 'credit' && m.creditId && (
+                              <Button
+                                variant="ghost" size="icon"
+                                className="h-6 w-6 text-red-400 hover:text-red-600 hover:bg-red-50"
+                                disabled={deletingId === m.creditId}
+                                onClick={() => handleDeleteCredit(m.creditId!)}
+                                title="Eliminar crédito"
+                              >
+                                {deletingId === m.creditId
+                                  ? <Loader2 className="h-3 w-3 animate-spin" />
+                                  : <Trash2 className="h-3 w-3" />}
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                    {statement.movements.length === 0 && (
+                      <tr>
+                        <td colSpan={8} className="py-6 text-center text-muted-foreground">Sin movimientos</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
             {/* Resumen */}
             <div className="grid grid-cols-3 gap-3">
               <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-center">
@@ -231,139 +330,18 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
                 {statement.overdueCredits} crédito(s) vencido(s) · {statement.delinquentCredits} moroso(s)
               </div>
             )}
-
-            {/* Créditos */}
-            <div>
-              <h3 className="text-sm font-semibold mb-2 text-muted-foreground uppercase tracking-wide">
-                Créditos ({allCredits.length})
-              </h3>
-              <div className="space-y-2">
-                {allCredits.map(c => (
-                  <div key={c.id} className={`border rounded-lg p-3 text-sm ${c.id === credit.id ? 'border-blue-400 bg-blue-50' : 'border-border'}`}>
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <div className="flex items-center gap-2">
-                        <CreditStatusBadge status={c.status} />
-                        {c.id === credit.id && (
-                          <Badge variant="outline" className="text-xs border-blue-400 text-blue-700">actual</Badge>
-                        )}
-                        <span className="text-muted-foreground text-xs">
-                          {format(new Date(c.creditDate), 'dd/MM/yyyy HH:mm', { locale: es })}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-4 text-xs">
-                        <span>Orig: <span className="font-semibold text-red-700">{fmt(c.originalAmount)}</span></span>
-                        <span>Pagado: <span className="font-semibold text-green-700">{fmt(c.paidAmount)}</span></span>
-                        <span>Saldo: <span className={`font-semibold ${c.pendingAmount > 0 ? 'text-orange-700' : 'text-gray-500'}`}>{fmt(c.pendingAmount)}</span></span>
-                      </div>
-                    </div>
-                    {c.promisedPaymentDate && (
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Vence: {format(new Date(c.promisedPaymentDate), 'dd/MM/yyyy', { locale: es })}
-                      </p>
-                    )}
-                    {c.payments.length > 0 && (
-                      <div className="mt-2 space-y-1 pl-3 border-l-2 border-green-300">
-                        {c.payments.map(p => (
-                          <div key={p.id} className="flex items-center justify-between text-xs text-muted-foreground">
-                            <span>
-                              {format(new Date(p.paymentDate), 'dd/MM/yyyy HH:mm', { locale: es })} — {METHOD_LABELS[p.paymentMethod] ?? p.paymentMethod}
-                            </span>
-                            <span className="font-medium text-green-700">{fmt(p.amount)}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Movimientos */}
-            <div>
-              <h3 className="text-sm font-semibold mb-2 text-muted-foreground uppercase tracking-wide">
-                Movimientos ({statement.movements.length})
-              </h3>
-              <div className="border rounded-lg overflow-x-auto">
-                <table className="min-w-full text-xs">
-                  <thead className="bg-muted/50">
-                    <tr className="border-b">
-                      <th className="py-2 px-3 text-left font-medium whitespace-nowrap">Fecha / Hora</th>
-                      <th className="py-2 px-3 text-left font-medium whitespace-nowrap">Registrado por</th>
-                      <th className="py-2 px-3 text-left font-medium whitespace-nowrap">Descripción</th>
-                      <th className="py-2 px-3 text-right font-medium text-red-600 whitespace-nowrap">Cargo</th>
-                      <th className="py-2 px-3 text-right font-medium text-green-600 whitespace-nowrap">Abono</th>
-                      <th className="py-2 px-3 text-right font-medium whitespace-nowrap">Saldo</th>
-                      <th className="py-2 px-3 font-medium whitespace-nowrap w-8"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {statement.movements.map((m, i) => (
-                      <tr key={i} className="border-b last:border-0 hover:bg-muted/20">
-                        <td className="py-2 px-3 text-muted-foreground whitespace-nowrap">
-                          {format(new Date(m.date), 'dd/MM/yy HH:mm', { locale: es })}
-                        </td>
-                        <td className="py-2 px-3 text-muted-foreground whitespace-nowrap">
-                          {m.createdBy}
-                        </td>
-                        <td className="py-2 px-3 whitespace-nowrap">
-                          <span className="flex items-center gap-1">
-                            {m.type === 'credit'
-                              ? <TrendingDown className="h-3 w-3 text-red-500 shrink-0" />
-                              : <TrendingUp className="h-3 w-3 text-green-500 shrink-0" />}
-                            {m.description}
-                          </span>
-                        </td>
-                        <td className="py-2 px-3 text-right text-red-600 font-medium whitespace-nowrap">
-                          {m.debit > 0 ? fmt(m.debit) : '—'}
-                        </td>
-                        <td className="py-2 px-3 text-right text-green-600 font-medium whitespace-nowrap">
-                          {m.credit > 0 ? fmt(m.credit) : '—'}
-                        </td>
-                        <td className={`py-2 px-3 text-right font-semibold whitespace-nowrap ${m.balance > 0 ? 'text-orange-700' : 'text-gray-500'}`}>
-                          {fmt(m.balance)}
-                        </td>
-                        <td className="py-2 px-3 w-8">
-                          {m.type === 'payment' && m.paymentId && (
-                            <Button
-                              variant="ghost" size="icon"
-                              className="h-6 w-6 text-red-400 hover:text-red-600 hover:bg-red-50"
-                              disabled={deletingId === m.paymentId}
-                              onClick={() => handleDeletePayment(m.paymentId!)}
-                              title="Eliminar pago"
-                            >
-                              {deletingId === m.paymentId
-                                ? <Loader2 className="h-3 w-3 animate-spin" />
-                                : <Trash2 className="h-3 w-3" />}
-                            </Button>
-                          )}
-                          {m.type === 'credit' && m.creditId && (
-                            <Button
-                              variant="ghost" size="icon"
-                              className="h-6 w-6 text-red-400 hover:text-red-600 hover:bg-red-50"
-                              disabled={deletingId === m.creditId}
-                              onClick={() => handleDeleteCredit(m.creditId!)}
-                              title="Eliminar crédito"
-                            >
-                              {deletingId === m.creditId
-                                ? <Loader2 className="h-3 w-3 animate-spin" />
-                                : <Trash2 className="h-3 w-3" />}
-                            </Button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                    {statement.movements.length === 0 && (
-                      <tr>
-                        <td colSpan={7} className="py-6 text-center text-muted-foreground">Sin movimientos</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
           </div>
         ) : null}
       </DialogContent>
     </Dialog>
+
+    {payingCredit && (
+      <RegisterPaymentDialog
+        credit={payingCredit}
+        onClose={() => setPayingCredit(null)}
+        onSuccess={() => { setPayingCredit(null); load(); toast.success('Pago registrado') }}
+      />
+    )}
+  </>
   )
 }

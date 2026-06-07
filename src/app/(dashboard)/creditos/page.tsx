@@ -45,6 +45,8 @@ interface ClientGroup {
   credits: Credit[]
 }
 
+const n = (v: unknown) => parseFloat(String(v))
+
 function groupByClient(credits: Credit[]): ClientGroup[] {
   const map = new Map<string, ClientGroup>()
   for (const c of credits) {
@@ -53,9 +55,9 @@ function groupByClient(credits: Credit[]): ClientGroup[] {
       map.set(c.clientId, {
         clientId: c.clientId,
         client: c.client,
-        totalOriginal: c.originalAmount,
-        totalPaid: c.paidAmount,
-        totalPending: c.pendingAmount,
+        totalOriginal: n(c.originalAmount),
+        totalPaid: n(c.paidAmount),
+        totalPending: n(c.pendingAmount),
         worstStatus: c.status,
         creditCount: 1,
         pendingCount: c.status !== 'PAGADO' ? 1 : 0,
@@ -63,9 +65,9 @@ function groupByClient(credits: Credit[]): ClientGroup[] {
         credits: [c],
       })
     } else {
-      existing.totalOriginal += c.originalAmount
-      existing.totalPaid += c.paidAmount
-      existing.totalPending += c.pendingAmount
+      existing.totalOriginal += n(c.originalAmount)
+      existing.totalPaid += n(c.paidAmount)
+      existing.totalPending += n(c.pendingAmount)
       existing.creditCount++
       if (c.status !== 'PAGADO') existing.pendingCount++
       if ((STATUS_ORDER[c.status] ?? 99) < (STATUS_ORDER[existing.worstStatus] ?? 99)) {

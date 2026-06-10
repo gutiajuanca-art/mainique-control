@@ -28,12 +28,18 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth()
   if (!session) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
-  if (!can(session.user.role as UserRole, 'clients:edit')) {
-    return NextResponse.json({ error: 'Sin permisos' }, { status: 403 })
-  }
 
   const { id } = await params
   const body = await req.json()
+
+  const role = session.user.role as UserRole
+  if (!can(role, 'clients:edit')) {
+    return NextResponse.json({ error: 'Sin permisos' }, { status: 403 })
+  }
+  if ('isActive' in body && !can(role, 'clients:deactivate')) {
+    return NextResponse.json({ error: 'Sin permisos para activar/desactivar clientes' }, { status: 403 })
+  }
+
   const parsed = updateClientSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({ error: 'Datos inválidos', details: parsed.error.flatten() }, { status: 422 })

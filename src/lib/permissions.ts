@@ -10,6 +10,7 @@ type Permission =
   | 'users:changePassword'
   | 'clients:create'
   | 'clients:edit'
+  | 'clients:deactivate'
   | 'clients:view'
   | 'products:create'
   | 'products:edit'
@@ -37,7 +38,7 @@ type Permission =
 
 const ADMIN_PERMISSIONS: Permission[] = [
   'users:create', 'users:edit', 'users:view', 'users:toggle', 'users:changeRole', 'users:changePassword',
-  'clients:create', 'clients:edit', 'clients:view',
+  'clients:create', 'clients:edit', 'clients:deactivate', 'clients:view',
   'products:create', 'products:edit', 'products:view',
   'sales:create', 'sales:createLegacy', 'sales:edit', 'sales:void', 'sales:view',
   'credits:create', 'credits:delete', 'credits:view', 'credits:payment:create', 'credits:payment:void',
@@ -49,7 +50,7 @@ const ADMIN_PERMISSIONS: Permission[] = [
 ]
 
 const EMPLEADO_PERMISSIONS: Permission[] = [
-  'clients:view',
+  'clients:view', 'clients:create', 'clients:edit',
   'products:view',
   'sales:create', 'sales:view',
   'credits:create', 'credits:view', 'credits:payment:create',

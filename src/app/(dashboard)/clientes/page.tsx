@@ -152,7 +152,7 @@ export default function ClientesPage() {
                             <Pencil className="h-3 w-3" />Editar
                           </Button>
                         )}
-                        {can(role, 'clients:edit') && (
+                        {can(role, 'clients:deactivate') && (
                           <Button
                             variant="ghost" size="sm"
                             className={`h-7 text-xs gap-1 ${client.isActive ? 'text-red-600 hover:bg-red-50' : 'text-green-600 hover:bg-green-50'}`}

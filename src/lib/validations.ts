@@ -192,7 +192,7 @@ export const createExternalIncomeSchema = z.object({
   nombre: z.string().min(2, 'El nombre debe tener al menos 2 caracteres').max(200),
   celular: z.string().max(15).optional().or(z.literal('')),
   fechaElegible: z.string().optional().or(z.literal('')),
-  monto: z.number().positive('El monto debe ser mayor a 0'),
+  monto: z.number().min(0).optional().default(0),
   notes: z.string().max(500).optional().or(z.literal('')),
 })
 

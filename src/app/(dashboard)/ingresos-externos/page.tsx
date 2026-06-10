@@ -78,7 +78,7 @@ export default function IngresosExternosPage() {
         <div className="flex gap-2">
           <Button variant="outline" size="icon" onClick={fetchItems}><RefreshCw className="h-4 w-4" /></Button>
           <Button onClick={() => setShowForm(true)}>
-            <Plus className="mr-2 h-4 w-4" />Ingresar ingreso externo
+            <Plus className="mr-2 h-4 w-4" />Ingreso Externo
           </Button>
         </div>
       </div>
@@ -227,7 +227,7 @@ function NewExternalIncomeDialog({ onClose, onSuccess }: { onClose: () => void; 
   const submittingRef = useRef(false)
   const [nombre, setNombre] = useState('')
   const [celular, setCelular] = useState('')
-  const [fechaElegible, setFechaElegible] = useState('')
+  const [fechaElegible, setFechaElegible] = useState(new Date().toISOString().split('T')[0])
   const [monto, setMonto] = useState('')
   const [notes, setNotes] = useState('')
 
@@ -235,8 +235,7 @@ function NewExternalIncomeDialog({ onClose, onSuccess }: { onClose: () => void; 
     e.preventDefault()
     if (submittingRef.current) return
     if (!nombre.trim() || nombre.trim().length < 2) { toast.error('El nombre debe tener al menos 2 caracteres'); return }
-    const montoNum = parseFloat(monto)
-    if (isNaN(montoNum) || montoNum <= 0) { toast.error('Ingresa un monto válido'); return }
+    const montoNum = monto.trim() ? parseFloat(monto) : 0
 
     submittingRef.current = true
     setLoading(true)

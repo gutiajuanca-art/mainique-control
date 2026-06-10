@@ -2,12 +2,13 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { format } from 'date-fns'
-import { Droplets, RefreshCw, Plus, Check, X, AlertCircle, History, Trash2, TrendingUp, TrendingDown } from 'lucide-react'
+import { useSession } from 'next-auth/react'
+import { Droplets, RefreshCw, Plus, Pencil, Check, X, AlertCircle, History, Trash2, TrendingUp, TrendingDown } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -53,10 +54,14 @@ function todayStr() {
 }
 
 export default function TanquePage() {
+  const { data: session } = useSession()
+  const isAdmin = session?.user?.role === 'ADMIN'
+
   const [products, setProducts] = useState<FuelProduct[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
+  const [editMode, setEditMode] = useState<'add' | 'set'>('add')
   const [editValue, setEditValue] = useState('')
   const [editNotes, setEditNotes] = useState('')
   const [editDate, setEditDate] = useState(todayStr())
@@ -84,27 +89,44 @@ export default function TanquePage() {
 
   useEffect(() => { fetchStock() }, [])
 
-  const startEdit = (product: FuelProduct) => {
+  const startAdd = (product: FuelProduct) => {
     setEditing(product.id)
+    setEditMode('add')
     setEditValue('')
+    setEditDate(todayStr())
+    setEditNotes('')
+  }
+
+  const startSet = (product: FuelProduct) => {
+    setEditing(product.id)
+    setEditMode('set')
+    const cur = product.fuelStock ? parseFloat(product.fuelStock.gallons.toString()).toFixed(3) : '0'
+    setEditValue(cur)
     setEditDate(todayStr())
     setEditNotes('')
   }
 
   const cancelEdit = () => { setEditing(null); setEditValue(''); setEditNotes(''); setEditDate(todayStr()) }
 
-  const saveStock = async (productId: string) => {
-    const gallonsToAdd = parseFloat(editValue)
-    if (isNaN(gallonsToAdd) || gallonsToAdd <= 0) { toast.error('Ingresa una cantidad válida de galones (mayor a 0)'); return }
+  const saveStock = async (productId: string, currentGallons: number) => {
+    const gallons = parseFloat(editValue)
+    if (isNaN(gallons) || gallons < 0) { toast.error('Ingresa una cantidad válida de galones'); return }
+    if (editMode === 'add' && gallons <= 0) { toast.error('Los galones a agregar deben ser mayores a 0'); return }
     setSaving(true)
     try {
       const res = await fetch('/api/fuel-stock', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId, gallons: gallonsToAdd, notes: editNotes || null, date: editDate || null }),
+        body: JSON.stringify({ productId, gallons, notes: editNotes || null, date: editDate || null, override: editMode === 'set' }),
       })
-      if (res.ok) { toast.success('Galones agregados al tanque'); setEditing(null); fetchStock() }
-      else { const e = await res.json(); toast.error(e.error ?? 'Error al actualizar') }
+      if (res.ok) {
+        toast.success(editMode === 'set' ? 'Stock corregido directamente' : 'Galones agregados al tanque')
+        setEditing(null)
+        fetchStock()
+      } else {
+        const e = await res.json()
+        toast.error(e.error ?? 'Error al actualizar')
+      }
     } finally { setSaving(false) }
   }
 
@@ -148,10 +170,14 @@ export default function TanquePage() {
             const isEditing = editing === product.id
             const hasStock = product.fuelStock !== null
             const editGallons = parseFloat(editValue) || 0
-            const previewTotal = gallons + editGallons
+            const previewTotal = editMode === 'set' ? editGallons : gallons + editGallons
 
             return (
-              <Card key={product.id} className={cn('transition-shadow', isEditing && 'ring-2 ring-blue-400')}>
+              <Card key={product.id} className={cn(
+                'transition-shadow',
+                isEditing && editMode === 'add' && 'ring-2 ring-blue-400',
+                isEditing && editMode === 'set' && 'ring-2 ring-orange-400',
+              )}>
                 <CardContent className="pt-4 space-y-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -174,15 +200,24 @@ export default function TanquePage() {
 
                   {isEditing ? (
                     <div className="space-y-3">
+                      {/* Modo badge */}
+                      <div className={cn('rounded-md px-2 py-1 text-xs font-medium text-center',
+                        editMode === 'add' ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-orange-50 text-orange-700 border border-orange-200')}>
+                        {editMode === 'add' ? '+ Agregar galones al stock' : '✎ Corrección directa del stock'}
+                      </div>
+
                       <div className="rounded-lg bg-muted/40 border px-3 py-2 flex justify-between text-sm">
                         <span className="text-muted-foreground">Stock actual:</span>
                         <span className="font-semibold">{gallons.toFixed(3)} gal</span>
                       </div>
+
                       <div className="space-y-1">
-                        <Label className="text-xs">Galones a agregar</Label>
+                        <Label className="text-xs">
+                          {editMode === 'add' ? 'Galones a agregar' : 'Nuevo total de galones'}
+                        </Label>
                         <div className="flex items-center gap-2">
                           <Input
-                            type="number" step="0.001" min="0.001"
+                            type="number" step="0.001" min="0"
                             value={editValue} onChange={e => setEditValue(e.target.value)}
                             onKeyDown={e => ['e','E','+','-'].includes(e.key) && e.preventDefault()}
                             className="text-lg font-bold" autoFocus
@@ -191,12 +226,19 @@ export default function TanquePage() {
                           <span className="text-sm text-muted-foreground whitespace-nowrap">gal</span>
                         </div>
                       </div>
-                      {editGallons > 0 && (
-                        <div className="rounded-lg bg-green-50 border border-green-200 px-3 py-2 flex justify-between text-sm">
-                          <span className="text-green-700">Total después:</span>
-                          <span className="font-bold text-green-800">{previewTotal.toFixed(3)} gal</span>
+
+                      {editGallons >= 0 && editValue !== '' && (
+                        <div className={cn('rounded-lg border px-3 py-2 flex justify-between text-sm',
+                          editMode === 'set' ? 'bg-orange-50 border-orange-200' : 'bg-green-50 border-green-200')}>
+                          <span className={editMode === 'set' ? 'text-orange-700' : 'text-green-700'}>
+                            {editMode === 'set' ? 'Quedará en:' : 'Total después:'}
+                          </span>
+                          <span className={cn('font-bold', editMode === 'set' ? 'text-orange-800' : 'text-green-800')}>
+                            {previewTotal.toFixed(3)} gal
+                          </span>
                         </div>
                       )}
+
                       <div className="space-y-1">
                         <Label className="text-xs">Fecha de ingreso</Label>
                         <Input type="date" value={editDate} onChange={e => setEditDate(e.target.value)} />
@@ -204,12 +246,18 @@ export default function TanquePage() {
                       <div className="space-y-1">
                         <Label className="text-xs">Motivo / Notas (opcional)</Label>
                         <Input value={editNotes} onChange={e => setEditNotes(e.target.value)}
-                          placeholder="Ej: Compra de combustible, reabastecimiento..." />
+                          placeholder={editMode === 'add' ? 'Ej: Compra de combustible...' : 'Ej: Corrección por medición física...'} />
                       </div>
                       <div className="flex gap-2">
-                        <Button size="sm" disabled={saving} onClick={() => saveStock(product.id)} className="flex-1 h-9">
+                        <Button
+                          size="sm"
+                          disabled={saving}
+                          onClick={() => saveStock(product.id, gallons)}
+                          className={cn('flex-1 h-9', editMode === 'set' && 'bg-orange-600 hover:bg-orange-700 text-white')}
+                          variant={editMode === 'set' ? 'default' : 'default'}
+                        >
                           <Check className="h-4 w-4 mr-1" />
-                          {saving ? 'Guardando...' : 'Agregar galones'}
+                          {saving ? 'Guardando...' : editMode === 'add' ? 'Agregar galones' : 'Guardar corrección'}
                         </Button>
                         <Button size="sm" variant="outline" onClick={cancelEdit} className="h-9">
                           <X className="h-4 w-4" />
@@ -219,10 +267,17 @@ export default function TanquePage() {
                   ) : (
                     <div className="flex gap-2">
                       <Button variant="outline" size="sm" className="flex-1"
-                        onClick={() => startEdit(product)}>
+                        onClick={() => startAdd(product)}>
                         <Plus className="h-3.5 w-3.5 mr-2" />
                         Ingresar combustible
                       </Button>
+                      {isAdmin && (
+                        <Button variant="outline" size="sm" className="px-2 text-orange-700 border-orange-300 hover:bg-orange-50"
+                          title="Editar galones actuales (solo admin)"
+                          onClick={() => startSet(product)}>
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
                       <Button variant="outline" size="sm" className="px-3"
                         onClick={() => setHistoryProduct(product)}>
                         <History className="h-3.5 w-3.5" />
@@ -246,8 +301,7 @@ export default function TanquePage() {
       <Card className="bg-muted/30">
         <CardContent className="pt-4 pb-3">
           <p className="text-xs text-muted-foreground">
-            El sistema descuenta automáticamente los galones por cada venta y gasto registrado.
-            Usa <strong>Ingresar combustible</strong> para sumar galones al tanque cuando llegue una cisterna.
+            <strong>Ingresar combustible</strong>: suma galones al stock (cisterna nueva).{isAdmin && <> <strong>Editar galones</strong> (lápiz): corrige el total directamente, solo administradores.</>}
           </p>
         </CardContent>
       </Card>
@@ -298,7 +352,7 @@ function HistoryDialog({ product, onClose }: { product: FuelProduct; onClose: ()
         </DialogHeader>
 
         <div className="flex items-center justify-between mb-2">
-          <p className="text-xs text-muted-foreground">Últimos 50 ingresos manuales</p>
+          <p className="text-xs text-muted-foreground">Últimos 50 ajustes</p>
           <Button variant="outline" size="sm" onClick={fetchLogs}>
             <RefreshCw className="h-3.5 w-3.5" />
           </Button>
@@ -308,7 +362,7 @@ function HistoryDialog({ product, onClose }: { product: FuelProduct; onClose: ()
           {loading ? (
             <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-10" />)}</div>
           ) : logs.length === 0 ? (
-            <p className="text-center py-12 text-muted-foreground text-sm">Sin ingresos registrados</p>
+            <p className="text-center py-12 text-muted-foreground text-sm">Sin ajustes registrados</p>
           ) : (
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-background">
@@ -317,7 +371,7 @@ function HistoryDialog({ product, onClose }: { product: FuelProduct; onClose: ()
                   <th className="py-2 pr-3 font-medium">Registrado</th>
                   <th className="py-2 pr-3 font-medium text-right">Antes</th>
                   <th className="py-2 pr-3 font-medium text-right">Después</th>
-                  <th className="py-2 pr-3 font-medium text-right">Agregado</th>
+                  <th className="py-2 pr-3 font-medium text-right">Δ</th>
                   <th className="py-2 pr-3 font-medium">Motivo</th>
                   <th className="py-2 pr-3 font-medium">Usuario</th>
                   <th className="py-2 font-medium"></th>
@@ -345,9 +399,7 @@ function HistoryDialog({ product, onClose }: { product: FuelProduct; onClose: ()
                       <td className="py-2 pr-3 text-right">
                         <span className={cn('inline-flex items-center gap-0.5 font-semibold text-xs px-1.5 py-0.5 rounded',
                           isPos ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700')}>
-                          {isPos
-                            ? <TrendingUp className="h-3 w-3" />
-                            : <TrendingDown className="h-3 w-3" />}
+                          {isPos ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
                           {isPos ? '+' : ''}{delta.toFixed(3)}
                         </span>
                       </td>

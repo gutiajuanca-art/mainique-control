@@ -184,6 +184,7 @@ export const updateFuelStockSchema = z.object({
   gallons: z.number().positive('Los galones deben ser mayores a 0'),
   notes: z.string().max(300).optional().or(z.literal('')),
   date: z.string().optional().or(z.literal('')),
+  override: z.boolean().optional(),
 })
 
 // ─── External Income Schema ────────────────────────────────────────────────

@@ -3,11 +3,14 @@
 import { useEffect, useState, useRef } from 'react'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { FileText, TrendingDown, TrendingUp, Loader2, Printer, Trash2, User, DollarSign } from 'lucide-react'
+import { FileText, TrendingDown, TrendingUp, Loader2, Printer, Trash2, User, DollarSign, Pencil } from 'lucide-react'
 import { toast } from 'sonner'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { RegisterPaymentDialog } from './register-payment-dialog'
 
 const fmt = (n: number) =>
@@ -65,6 +68,7 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
   const [loading, setLoading] = useState(true)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [payingCredit, setPayingCredit] = useState<Credit | null>(null)
+  const [editingCredit, setEditingCredit] = useState<Credit | null>(null)
   const printRef = useRef<HTMLDivElement>(null)
 
   const load = async () => {
@@ -253,15 +257,27 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
                           <td className="py-2 px-3 text-right text-green-600 font-medium whitespace-nowrap">
                             {m.credit > 0 ? fmt(m.credit) : '—'}
                           </td>
-                          <td className="py-2 px-3 w-16">
-                            {canPay && (
-                              <Button
-                                variant="outline" size="sm"
-                                className="h-6 text-xs text-blue-700 border-blue-300 hover:bg-blue-50 px-2 gap-1"
-                                onClick={() => setPayingCredit(rowCredit)}
-                              >
-                                <DollarSign className="h-3 w-3" />Pagar
-                              </Button>
+                          <td className="py-2 px-3 w-24">
+                            {m.type === 'credit' && rowCredit && (
+                              <div className="flex gap-1">
+                                {canPay && (
+                                  <Button
+                                    variant="outline" size="sm"
+                                    className="h-6 text-xs text-blue-700 border-blue-300 hover:bg-blue-50 px-2 gap-1"
+                                    onClick={() => setPayingCredit(rowCredit)}
+                                  >
+                                    <DollarSign className="h-3 w-3" />Pagar
+                                  </Button>
+                                )}
+                                <Button
+                                  variant="ghost" size="sm"
+                                  className="h-6 text-xs text-muted-foreground hover:text-foreground px-1.5"
+                                  title="Editar crédito"
+                                  onClick={() => setEditingCredit(rowCredit)}
+                                >
+                                  <Pencil className="h-3 w-3" />
+                                </Button>
+                              </div>
                             )}
                           </td>
                           <td className="py-2 px-3 w-8">
@@ -338,6 +354,98 @@ export function CreditDetailDialog({ credit, onClose }: Props) {
         onSuccess={() => { setPayingCredit(null); load(); toast.success('Pago registrado') }}
       />
     )}
+
+    {editingCredit && (
+      <EditCreditDialog
+        credit={editingCredit}
+        onClose={() => setEditingCredit(null)}
+        onSuccess={() => { setEditingCredit(null); load(); toast.success('Crédito actualizado') }}
+      />
+    )}
   </>
+  )
+}
+
+function EditCreditDialog({ credit, onClose, onSuccess }: { credit: Credit; onClose: () => void; onSuccess: () => void }) {
+  const [loading, setLoading] = useState(false)
+  const submittingRef = useRef(false)
+  const [promisedDate, setPromisedDate] = useState(
+    credit.promisedPaymentDate ? new Date(credit.promisedPaymentDate).toISOString().split('T')[0] : ''
+  )
+  const [notes, setNotes] = useState('')
+  const [status, setStatus] = useState(credit.status)
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (submittingRef.current) return
+    submittingRef.current = true
+    setLoading(true)
+    try {
+      const res = await fetch(`/api/credits/${credit.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          promisedPaymentDate: promisedDate || null,
+          notes: notes.trim() || null,
+          status,
+        }),
+      })
+      if (res.ok) {
+        onSuccess()
+      } else {
+        const e = await res.json()
+        toast.error(e.error ?? 'Error al actualizar')
+      }
+    } finally {
+      submittingRef.current = false
+      setLoading(false)
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Pencil className="h-4 w-4" />
+            Editar crédito
+          </DialogTitle>
+          <p className="text-sm text-muted-foreground">
+            Cliente: <strong>{credit.client.name}</strong>
+          </p>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label>Estado</Label>
+            <Select value={status} onValueChange={v => setStatus(v as Credit['status'])}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="PENDIENTE">Pendiente</SelectItem>
+                <SelectItem value="PARCIAL">Parcial</SelectItem>
+                <SelectItem value="PAGADO">Pagado</SelectItem>
+                <SelectItem value="VENCIDO">Vencido</SelectItem>
+                <SelectItem value="MOROSO">Moroso</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>Fecha prometida de pago</Label>
+            <Input type="date" value={promisedDate} onChange={e => setPromisedDate(e.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <Label>Notas</Label>
+            <Input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Observaciones..." />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
+            <Button type="submit" disabled={loading}>
+              {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Guardando...</> : 'Guardar cambios'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }

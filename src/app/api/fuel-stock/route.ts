@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { updateFuelStockSchema } from '@/lib/validations'
+import type { UserRole } from '@prisma/client'
 
 export async function GET() {
   const session = await auth()
@@ -33,13 +34,18 @@ export async function POST(req: NextRequest) {
   }
 
   const { productId, gallons, notes, date } = parsed.data
+  const override = (body as Record<string, unknown>)?.override === true
+
+  if (override && (session.user.role as UserRole) !== 'ADMIN') {
+    return NextResponse.json({ error: 'Solo administradores pueden editar el stock directamente' }, { status: 403 })
+  }
 
   const product = await prisma.product.findUnique({ where: { id: productId, type: 'COMBUSTIBLE' } })
   if (!product) return NextResponse.json({ error: 'Producto no encontrado' }, { status: 404 })
 
   const current = await prisma.fuelStock.findUnique({ where: { productId } })
   const gallonsBefore = current ? parseFloat(current.gallons.toString()) : 0
-  const gallonsAfter = gallonsBefore + gallons
+  const gallonsAfter = override ? gallons : gallonsBefore + gallons
 
   const logDate = date ? new Date(date) : null
 
@@ -54,7 +60,7 @@ export async function POST(req: NextRequest) {
         productId,
         gallonsBefore,
         gallonsAfter,
-        delta: gallons,
+        delta: gallonsAfter - gallonsBefore,
         notes: notes || null,
         date: logDate,
         createdById: session.user.id,

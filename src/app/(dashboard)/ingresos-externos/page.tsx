@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef } from 'react'
 import { format } from 'date-fns'
-import { Plus, Trash2, RefreshCw, DollarSign, Loader2 } from 'lucide-react'
+import { Plus, Trash2, RefreshCw, DollarSign, Loader2, Pencil } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -36,6 +36,7 @@ export default function IngresosExternosPage() {
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [payTarget, setPayTarget] = useState<ExternalIncome | null>(null)
+  const [editTarget, setEditTarget] = useState<ExternalIncome | null>(null)
 
   const fetchItems = async () => {
     setLoading(true)
@@ -173,7 +174,7 @@ export default function IngresosExternosPage() {
                           <div>{format(new Date(item.createdAt), 'dd/MM/yy')}</div>
                         </td>
                         <td className="py-3 align-middle">
-                          <div className="flex gap-1">
+                          <div className="flex gap-1 flex-wrap">
                             {!isPaid && (
                               <Button
                                 variant="outline"
@@ -184,6 +185,15 @@ export default function IngresosExternosPage() {
                                 Pagar
                               </Button>
                             )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 text-muted-foreground hover:text-foreground"
+                              title="Editar"
+                              onClick={() => setEditTarget(item)}
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
                             <Button
                               variant="ghost"
                               size="sm"
@@ -216,6 +226,14 @@ export default function IngresosExternosPage() {
           item={payTarget}
           onClose={() => setPayTarget(null)}
           onSuccess={() => { setPayTarget(null); fetchItems() }}
+        />
+      )}
+
+      {editTarget && (
+        <EditExternalIncomeDialog
+          item={editTarget}
+          onClose={() => setEditTarget(null)}
+          onSuccess={() => { setEditTarget(null); fetchItems(); toast.success('Registro actualizado') }}
         />
       )}
     </div>
@@ -373,6 +391,91 @@ function PayDialog({ item, onClose, onSuccess }: { item: ExternalIncome; onClose
             <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
             <Button type="submit" disabled={loading} className="bg-emerald-600 hover:bg-emerald-700">
               {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Registrando...</> : 'Registrar pago'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function EditExternalIncomeDialog({ item, onClose, onSuccess }: { item: ExternalIncome; onClose: () => void; onSuccess: () => void }) {
+  const [loading, setLoading] = useState(false)
+  const submittingRef = useRef(false)
+  const [nombre, setNombre] = useState(item.nombre)
+  const [celular, setCelular] = useState(item.celular ?? '')
+  const [fechaElegible, setFechaElegible] = useState(
+    item.fechaElegible ? new Date(item.fechaElegible).toISOString().split('T')[0] : ''
+  )
+  const [monto, setMonto] = useState(parseFloat(String(item.monto)).toFixed(2))
+  const [notes, setNotes] = useState(item.notes ?? '')
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (submittingRef.current) return
+    if (!nombre.trim() || nombre.trim().length < 2) { toast.error('El nombre debe tener al menos 2 caracteres'); return }
+
+    submittingRef.current = true
+    setLoading(true)
+    try {
+      const res = await fetch(`/api/external-income/${item.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nombre: nombre.trim(),
+          celular: celular.trim() || null,
+          fechaElegible: fechaElegible || null,
+          monto: monto.trim() ? parseFloat(monto) : 0,
+          notes: notes.trim() || null,
+        }),
+      })
+      if (res.ok) {
+        onSuccess()
+      } else {
+        const e = await res.json()
+        toast.error(e.error ?? 'Error al actualizar')
+      }
+    } finally {
+      submittingRef.current = false
+      setLoading(false)
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-md">
+        <DialogHeader><DialogTitle>Editar Ingreso Externo</DialogTitle></DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label>Nombre *</Label>
+            <Input value={nombre} onChange={e => setNombre(e.target.value)} autoFocus />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label>Celular</Label>
+              <Input value={celular} onChange={e => setCelular(e.target.value)} placeholder="999 000 000" maxLength={15} />
+            </div>
+            <div className="space-y-2">
+              <Label>Fecha elegible</Label>
+              <Input type="date" value={fechaElegible} onChange={e => setFechaElegible(e.target.value)} />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label>Monto (S/)</Label>
+            <Input
+              type="number" step="0.01" min="0" placeholder="0.00"
+              value={monto} onChange={e => setMonto(e.target.value)}
+              onKeyDown={blockLetterKeys}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>Notas</Label>
+            <Input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Descripción o concepto..." />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
+            <Button type="submit" disabled={loading}>
+              {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Guardando...</> : 'Guardar cambios'}
             </Button>
           </DialogFooter>
         </form>

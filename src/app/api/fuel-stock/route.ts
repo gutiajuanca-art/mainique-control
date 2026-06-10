@@ -32,27 +32,31 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
   }
 
-  const { productId, gallons, notes } = parsed.data
+  const { productId, gallons, notes, date } = parsed.data
 
   const product = await prisma.product.findUnique({ where: { id: productId, type: 'COMBUSTIBLE' } })
   if (!product) return NextResponse.json({ error: 'Producto no encontrado' }, { status: 404 })
 
   const current = await prisma.fuelStock.findUnique({ where: { productId } })
   const gallonsBefore = current ? parseFloat(current.gallons.toString()) : 0
+  const gallonsAfter = gallonsBefore + gallons
+
+  const logDate = date ? new Date(date) : null
 
   const [stock] = await prisma.$transaction([
     prisma.fuelStock.upsert({
       where: { productId },
-      update: { gallons, notes: notes || null, createdById: session.user.id },
-      create: { productId, gallons, notes: notes || null, createdById: session.user.id },
+      update: { gallons: gallonsAfter, notes: notes || null, createdById: session.user.id },
+      create: { productId, gallons: gallonsAfter, notes: notes || null, createdById: session.user.id },
     }),
     prisma.fuelStockLog.create({
       data: {
         productId,
         gallonsBefore,
-        gallonsAfter: gallons,
-        delta: gallons - gallonsBefore,
+        gallonsAfter,
+        delta: gallons,
         notes: notes || null,
+        date: logDate,
         createdById: session.user.id,
       },
     }),

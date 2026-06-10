@@ -84,15 +84,16 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  sales          Sale[]
-  creditsCreated Credit[]        @relation("CreditCreatedBy")
-  payments       CreditPayment[] @relation("PaymentCreatedBy")
-  purchaseOrders PurchaseOrder[] @relation("PurchaseOrderCreatedBy")
-  closures       DailyClosure[]
-  auditLogs      AuditLog[]
-  fuelStocks     FuelStock[]     @relation("FuelStockCreatedBy")
-  fuelStockLogs  FuelStockLog[]  @relation("FuelStockLogCreatedBy")
-  expenses       Expense[]       @relation("ExpenseCreatedBy")
+  sales            Sale[]
+  creditsCreated   Credit[]         @relation("CreditCreatedBy")
+  payments         CreditPayment[]  @relation("PaymentCreatedBy")
+  purchaseOrders   PurchaseOrder[]  @relation("PurchaseOrderCreatedBy")
+  closures         DailyClosure[]
+  auditLogs        AuditLog[]
+  fuelStocks       FuelStock[]      @relation("FuelStockCreatedBy")
+  fuelStockLogs    FuelStockLog[]   @relation("FuelStockLogCreatedBy")
+  expenses         Expense[]        @relation("ExpenseCreatedBy")
+  externalIncomes  ExternalIncome[] @relation("ExternalIncomeCreatedBy")
 
   @@index([email])
   @@index([role])
@@ -345,14 +346,15 @@ model FuelStock {
 }
 
 model FuelStockLog {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   productId     String
-  gallonsBefore Decimal  @db.Decimal(10, 3)
-  gallonsAfter  Decimal  @db.Decimal(10, 3)
-  delta         Decimal  @db.Decimal(10, 3)
+  gallonsBefore Decimal   @db.Decimal(10, 3)
+  gallonsAfter  Decimal   @db.Decimal(10, 3)
+  delta         Decimal   @db.Decimal(10, 3)
   notes         String?
+  date          DateTime?
   createdById   String
-  createdAt     DateTime @default(now())
+  createdAt     DateTime  @default(now())
 
   product   Product @relation(fields: [productId], references: [id])
   createdBy User    @relation("FuelStockLogCreatedBy", fields: [createdById], references: [id])
@@ -378,5 +380,23 @@ model Expense {
   product   Product? @relation(fields: [productId], references: [id])
 
   @@index([date])
+  @@index([createdById])
+}
+
+model ExternalIncome {
+  id            String    @id @default(cuid())
+  nombre        String
+  celular       String?
+  fechaElegible DateTime?
+  monto         Decimal   @db.Decimal(10, 2)
+  montoPagado   Decimal   @default(0) @db.Decimal(10, 2)
+  notes         String?
+  createdById   String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  createdBy User @relation("ExternalIncomeCreatedBy", fields: [createdById], references: [id])
+
+  @@index([createdAt])
   @@index([createdById])
 }

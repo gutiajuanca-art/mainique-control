@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { format } from 'date-fns'
 import { Plus, Trash2, RefreshCw, Receipt } from 'lucide-react'
 import { useForm, Controller } from 'react-hook-form'
@@ -179,6 +179,7 @@ interface FuelProduct { id: string; name: string; fuelCategory: string | null }
 
 function NewExpenseDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
   const [loading, setLoading] = useState(false)
+  const submittingRef = useRef(false)
   const [fuelProducts, setFuelProducts] = useState<FuelProduct[]>([])
   const { register, control, handleSubmit, watch, formState: { errors } } = useForm<ExpenseInput>({
     resolver: zodResolver(createExpenseSchema),
@@ -202,15 +203,21 @@ function NewExpenseDialog({ onClose, onSuccess }: { onClose: () => void; onSucce
   }, [])
 
   const onSubmit = async (data: ExpenseInput) => {
+    if (submittingRef.current) return
+    submittingRef.current = true
     setLoading(true)
-    const res = await fetch('/api/expenses', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    })
-    setLoading(false)
-    if (res.ok) onSuccess()
-    else { const e = await res.json(); toast.error(e.error ?? 'Error') }
+    try {
+      const res = await fetch('/api/expenses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      if (res.ok) onSuccess()
+      else { const e = await res.json(); toast.error(e.error ?? 'Error') }
+    } finally {
+      submittingRef.current = false
+      setLoading(false)
+    }
   }
 
   return (

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { toast } from 'sonner'
 import { AlertTriangle, Loader2 } from 'lucide-react'
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from '@/components/ui/alert-dialog'
@@ -16,24 +16,31 @@ interface Props {
 export function VoidSaleDialog({ sale, onClose, onSuccess }: Props) {
   const [reason, setReason] = useState('')
   const [loading, setLoading] = useState(false)
+  const submittingRef = useRef(false)
 
   const handleVoid = async () => {
+    if (submittingRef.current) return
     if (reason.trim().length < 5) {
       toast.error('El motivo debe tener al menos 5 caracteres')
       return
     }
+    submittingRef.current = true
     setLoading(true)
-    const res = await fetch(`/api/sales/${sale.id}/void`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason }),
-    })
-    setLoading(false)
-    if (res.ok) {
-      onSuccess()
-    } else {
-      const err = await res.json()
-      toast.error(err.error ?? 'Error al anular la venta')
+    try {
+      const res = await fetch(`/api/sales/${sale.id}/void`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      })
+      if (res.ok) {
+        onSuccess()
+      } else {
+        const err = await res.json()
+        toast.error(err.error ?? 'Error al anular la venta')
+      }
+    } finally {
+      submittingRef.current = false
+      setLoading(false)
     }
   }
 

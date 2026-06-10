@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
@@ -22,6 +22,7 @@ interface Props {
 
 export function RegisterPaymentDialog({ credit, onClose, onSuccess }: Props) {
   const [loading, setLoading] = useState(false)
+  const submittingRef = useRef(false)
 
   const { register, control, handleSubmit, formState: { errors } } = useForm<RegisterPaymentInput>({
     resolver: zodResolver(registerPaymentSchema),
@@ -33,18 +34,24 @@ export function RegisterPaymentDialog({ credit, onClose, onSuccess }: Props) {
   })
 
   const onSubmit = async (data: RegisterPaymentInput) => {
+    if (submittingRef.current) return
+    submittingRef.current = true
     setLoading(true)
-    const res = await fetch(`/api/credits/${credit.id}/payments`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    })
-    setLoading(false)
-    if (res.ok) {
-      onSuccess()
-    } else {
-      const e = await res.json()
-      toast.error(e.error ?? 'Error al registrar el pago')
+    try {
+      const res = await fetch(`/api/credits/${credit.id}/payments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      if (res.ok) {
+        onSuccess()
+      } else {
+        const e = await res.json()
+        toast.error(e.error ?? 'Error al registrar el pago')
+      }
+    } finally {
+      submittingRef.current = false
+      setLoading(false)
     }
   }
 

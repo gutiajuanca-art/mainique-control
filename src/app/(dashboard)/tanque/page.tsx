@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { format } from 'date-fns'
-import { Droplets, RefreshCw, Pencil, Check, X, AlertCircle, History, Trash2, TrendingUp, TrendingDown } from 'lucide-react'
+import { Droplets, RefreshCw, Plus, Check, X, AlertCircle, History, Trash2, TrendingUp, TrendingDown } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -27,6 +27,7 @@ interface LogEntry {
   gallonsAfter: number
   delta: number
   notes: string | null
+  date: string | null
   createdAt: string
   createdBy: { name: string }
 }
@@ -47,6 +48,10 @@ function stockColor(gallons: number) {
 
 function fmtGal(n: number) { return `${n.toFixed(3)} gal` }
 
+function todayStr() {
+  return new Date().toISOString().split('T')[0]
+}
+
 export default function TanquePage() {
   const [products, setProducts] = useState<FuelProduct[]>([])
   const [loading, setLoading] = useState(true)
@@ -54,6 +59,7 @@ export default function TanquePage() {
   const [editing, setEditing] = useState<string | null>(null)
   const [editValue, setEditValue] = useState('')
   const [editNotes, setEditNotes] = useState('')
+  const [editDate, setEditDate] = useState(todayStr())
   const [saving, setSaving] = useState(false)
   const [historyProduct, setHistoryProduct] = useState<FuelProduct | null>(null)
 
@@ -80,23 +86,24 @@ export default function TanquePage() {
 
   const startEdit = (product: FuelProduct) => {
     setEditing(product.id)
-    setEditValue(product.fuelStock ? parseFloat(product.fuelStock.gallons.toString()).toFixed(3) : '0')
-    setEditNotes(product.fuelStock?.notes ?? '')
+    setEditValue('')
+    setEditDate(todayStr())
+    setEditNotes('')
   }
 
-  const cancelEdit = () => { setEditing(null); setEditValue(''); setEditNotes('') }
+  const cancelEdit = () => { setEditing(null); setEditValue(''); setEditNotes(''); setEditDate(todayStr()) }
 
   const saveStock = async (productId: string) => {
-    const gallons = parseFloat(editValue)
-    if (isNaN(gallons) || gallons < 0) { toast.error('Ingresa una cantidad válida de galones'); return }
+    const gallonsToAdd = parseFloat(editValue)
+    if (isNaN(gallonsToAdd) || gallonsToAdd <= 0) { toast.error('Ingresa una cantidad válida de galones (mayor a 0)'); return }
     setSaving(true)
     try {
       const res = await fetch('/api/fuel-stock', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId, gallons, notes: editNotes || null }),
+        body: JSON.stringify({ productId, gallons: gallonsToAdd, notes: editNotes || null, date: editDate || null }),
       })
-      if (res.ok) { toast.success('Stock actualizado'); setEditing(null); fetchStock() }
+      if (res.ok) { toast.success('Galones agregados al tanque'); setEditing(null); fetchStock() }
       else { const e = await res.json(); toast.error(e.error ?? 'Error al actualizar') }
     } finally { setSaving(false) }
   }
@@ -140,6 +147,8 @@ export default function TanquePage() {
             const gallons = product.fuelStock ? parseFloat(product.fuelStock.gallons.toString()) : 0
             const isEditing = editing === product.id
             const hasStock = product.fuelStock !== null
+            const editGallons = parseFloat(editValue) || 0
+            const previewTotal = gallons + editGallons
 
             return (
               <Card key={product.id} className={cn('transition-shadow', isEditing && 'ring-2 ring-blue-400')}>
@@ -159,33 +168,48 @@ export default function TanquePage() {
                   {!isEditing && (
                     <div className={cn('rounded-lg border px-4 py-3 text-center', hasStock ? stockColor(gallons) : 'bg-muted/40 border-border text-muted-foreground')}>
                       <p className="text-3xl font-bold">{gallons.toFixed(3)}</p>
-                      <p className="text-xs font-medium mt-0.5">galones</p>
+                      <p className="text-xs font-medium mt-0.5">galones actuales</p>
                     </div>
                   )}
 
                   {isEditing ? (
                     <div className="space-y-3">
+                      <div className="rounded-lg bg-muted/40 border px-3 py-2 flex justify-between text-sm">
+                        <span className="text-muted-foreground">Stock actual:</span>
+                        <span className="font-semibold">{gallons.toFixed(3)} gal</span>
+                      </div>
                       <div className="space-y-1">
-                        <Label className="text-xs">Nuevo nivel (galones)</Label>
+                        <Label className="text-xs">Galones a agregar</Label>
                         <div className="flex items-center gap-2">
                           <Input
-                            type="number" step="0.001" min="0"
+                            type="number" step="0.001" min="0.001"
                             value={editValue} onChange={e => setEditValue(e.target.value)}
                             onKeyDown={e => ['e','E','+','-'].includes(e.key) && e.preventDefault()}
                             className="text-lg font-bold" autoFocus
+                            placeholder="0.000"
                           />
                           <span className="text-sm text-muted-foreground whitespace-nowrap">gal</span>
                         </div>
                       </div>
+                      {editGallons > 0 && (
+                        <div className="rounded-lg bg-green-50 border border-green-200 px-3 py-2 flex justify-between text-sm">
+                          <span className="text-green-700">Total después:</span>
+                          <span className="font-bold text-green-800">{previewTotal.toFixed(3)} gal</span>
+                        </div>
+                      )}
                       <div className="space-y-1">
-                        <Label className="text-xs">Motivo del ajuste (opcional)</Label>
+                        <Label className="text-xs">Fecha de ingreso</Label>
+                        <Input type="date" value={editDate} onChange={e => setEditDate(e.target.value)} />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Motivo / Notas (opcional)</Label>
                         <Input value={editNotes} onChange={e => setEditNotes(e.target.value)}
-                          placeholder="Ej: Medición física, reabastecimiento..." />
+                          placeholder="Ej: Compra de combustible, reabastecimiento..." />
                       </div>
                       <div className="flex gap-2">
                         <Button size="sm" disabled={saving} onClick={() => saveStock(product.id)} className="flex-1 h-9">
                           <Check className="h-4 w-4 mr-1" />
-                          {saving ? 'Guardando...' : 'Guardar'}
+                          {saving ? 'Guardando...' : 'Agregar galones'}
                         </Button>
                         <Button size="sm" variant="outline" onClick={cancelEdit} className="h-9">
                           <X className="h-4 w-4" />
@@ -194,10 +218,10 @@ export default function TanquePage() {
                     </div>
                   ) : (
                     <div className="flex gap-2">
-                      <Button variant={hasStock ? 'outline' : 'default'} size="sm" className="flex-1"
+                      <Button variant="outline" size="sm" className="flex-1"
                         onClick={() => startEdit(product)}>
-                        <Pencil className="h-3.5 w-3.5 mr-2" />
-                        {hasStock ? 'Actualizar stock' : 'Ingresar stock inicial'}
+                        <Plus className="h-3.5 w-3.5 mr-2" />
+                        Ingresar combustible
                       </Button>
                       <Button variant="outline" size="sm" className="px-3"
                         onClick={() => setHistoryProduct(product)}>
@@ -223,7 +247,7 @@ export default function TanquePage() {
         <CardContent className="pt-4 pb-3">
           <p className="text-xs text-muted-foreground">
             El sistema descuenta automáticamente los galones por cada venta y gasto registrado.
-            Usa <strong>Actualizar stock</strong> para corregir manualmente el nivel del tanque después de una medición física.
+            Usa <strong>Ingresar combustible</strong> para sumar galones al tanque cuando llegue una cisterna.
           </p>
         </CardContent>
       </Card>
@@ -274,7 +298,7 @@ function HistoryDialog({ product, onClose }: { product: FuelProduct; onClose: ()
         </DialogHeader>
 
         <div className="flex items-center justify-between mb-2">
-          <p className="text-xs text-muted-foreground">Últimos 50 ajustes manuales</p>
+          <p className="text-xs text-muted-foreground">Últimos 50 ingresos manuales</p>
           <Button variant="outline" size="sm" onClick={fetchLogs}>
             <RefreshCw className="h-3.5 w-3.5" />
           </Button>
@@ -284,15 +308,16 @@ function HistoryDialog({ product, onClose }: { product: FuelProduct; onClose: ()
           {loading ? (
             <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-10" />)}</div>
           ) : logs.length === 0 ? (
-            <p className="text-center py-12 text-muted-foreground text-sm">Sin ajustes registrados</p>
+            <p className="text-center py-12 text-muted-foreground text-sm">Sin ingresos registrados</p>
           ) : (
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-background">
                 <tr className="border-b text-muted-foreground text-left">
-                  <th className="py-2 pr-3 font-medium">Fecha</th>
+                  <th className="py-2 pr-3 font-medium">Fecha ingreso</th>
+                  <th className="py-2 pr-3 font-medium">Registrado</th>
                   <th className="py-2 pr-3 font-medium text-right">Antes</th>
                   <th className="py-2 pr-3 font-medium text-right">Después</th>
-                  <th className="py-2 pr-3 font-medium text-right">Diferencia</th>
+                  <th className="py-2 pr-3 font-medium text-right">Agregado</th>
                   <th className="py-2 pr-3 font-medium">Motivo</th>
                   <th className="py-2 pr-3 font-medium">Usuario</th>
                   <th className="py-2 font-medium"></th>
@@ -308,6 +333,11 @@ function HistoryDialog({ product, onClose }: { product: FuelProduct; onClose: ()
                   return (
                     <tr key={log.id} className="border-b last:border-0 hover:bg-muted/30">
                       <td className="py-2 pr-3 text-muted-foreground whitespace-nowrap">
+                        {log.date
+                          ? format(new Date(log.date), 'dd/MM/yy')
+                          : format(new Date(log.createdAt), 'dd/MM/yy')}
+                      </td>
+                      <td className="py-2 pr-3 text-muted-foreground whitespace-nowrap text-xs">
                         {format(new Date(log.createdAt), 'dd/MM/yy HH:mm')}
                       </td>
                       <td className="py-2 pr-3 text-right text-muted-foreground">{fmtGal(before)}</td>

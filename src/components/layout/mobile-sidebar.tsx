@@ -7,7 +7,7 @@ import { useSession } from 'next-auth/react'
 import { cn } from '@/lib/utils'
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
-import { Menu, Fuel, LayoutDashboard, ShoppingCart, Users, CreditCard, Package, BarChart3, Lock, Settings, ClipboardList, ShieldCheck, Droplets, Receipt } from 'lucide-react'
+import { Menu, Fuel, LayoutDashboard, ShoppingCart, Users, CreditCard, Package, BarChart3, Lock, Settings, ClipboardList, ShieldCheck, Droplets, Receipt, DollarSign } from 'lucide-react'
 
 const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['ADMIN', 'EMPLEADO'] },
@@ -22,6 +22,7 @@ const navItems = [
   { href: '/cierres', label: 'Cierres Diarios', icon: Lock, roles: ['ADMIN'] },
   { href: '/usuarios', label: 'Usuarios', icon: Settings, roles: ['ADMIN'] },
   { href: '/auditoria', label: 'Auditoría', icon: ShieldCheck, roles: ['ADMIN'] },
+  { href: '/ingresos-externos', label: 'Ingresos Externos', icon: DollarSign, roles: ['ADMIN', 'EMPLEADO'] },
 ]
 
 export function MobileSidebar() {

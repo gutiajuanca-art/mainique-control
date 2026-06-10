@@ -181,8 +181,23 @@ export const createExpenseSchema = z.object({
 
 export const updateFuelStockSchema = z.object({
   productId: z.string().min(1),
-  gallons: z.number().min(0, 'Los galones no pueden ser negativos'),
+  gallons: z.number().positive('Los galones deben ser mayores a 0'),
   notes: z.string().max(300).optional().or(z.literal('')),
+  date: z.string().optional().or(z.literal('')),
+})
+
+// ─── External Income Schema ────────────────────────────────────────────────
+
+export const createExternalIncomeSchema = z.object({
+  nombre: z.string().min(2, 'El nombre debe tener al menos 2 caracteres').max(200),
+  celular: z.string().max(15).optional().or(z.literal('')),
+  fechaElegible: z.string().optional().or(z.literal('')),
+  monto: z.number().positive('El monto debe ser mayor a 0'),
+  notes: z.string().max(500).optional().or(z.literal('')),
+})
+
+export const payExternalIncomeSchema = z.object({
+  amount: z.number().positive('El monto debe ser mayor a 0'),
 })
 
 // ─── Daily Closure Schema ──────────────────────────────────────────────────

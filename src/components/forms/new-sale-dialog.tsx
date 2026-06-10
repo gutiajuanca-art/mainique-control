@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
@@ -72,6 +72,7 @@ const EMPTY_FUEL_ITEM = (): FuelItem => ({ fuelCat: '', inputMode: 'soles', inpu
 export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(false)
+  const submittingRef = useRef(false)
   const [paymentType, setPaymentType] = useState<PaymentType>('COMPLETO')
   const [cashMethod, setCashMethod] = useState<CashMethod>('EFECTIVO')
   const [discount, setDiscount] = useState(0)
@@ -169,6 +170,7 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
   const isOrder = paymentType === 'ORDEN_COMPRA'
 
   const onSubmit = async (formData: CreateSaleInput) => {
+    if (submittingRef.current) return
     if (needsClient && !formData.clientData?.name?.trim()) {
       toast.error('El nombre del cliente es obligatorio')
       return
@@ -209,6 +211,7 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
       paymentType === 'COMPLETO' ? cashMethod :
       paymentType === 'ORDEN_COMPRA' ? 'ORDEN_COMPRA' : 'CREDITO'
 
+    submittingRef.current = true
     setLoading(true)
     try {
       const res = await fetch('/api/sales', {
@@ -241,6 +244,7 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
       }
       onSuccess()
     } finally {
+      submittingRef.current = false
       setLoading(false)
     }
   }

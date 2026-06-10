@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   Droplets,
   Receipt,
+  DollarSign,
 } from 'lucide-react'
 
 const navItems = [
@@ -34,6 +35,7 @@ const navItems = [
   { href: '/cierres', label: 'Cierres Diarios', icon: Lock, roles: ['ADMIN'] },
   { href: '/usuarios', label: 'Usuarios', icon: Settings, roles: ['ADMIN'] },
   { href: '/auditoria', label: 'Auditoría', icon: ShieldCheck, roles: ['ADMIN'] },
+  { href: '/ingresos-externos', label: 'Ingresos Externos', icon: DollarSign, roles: ['ADMIN', 'EMPLEADO'] },
 ]
 
 export function Sidebar() {

@@ -380,8 +380,8 @@ function EditProductDialog({ product, onClose, onSave }: {
 }) {
   const [name, setName] = useState(product.name)
   const [price, setPrice] = useState(product.price.toString())
-  const [fuelCategory, setFuelCategory] = useState<string>(product.fuelCategory ?? '')
-  const [category, setCategory] = useState<string>(product.category ?? '')
+  const [fuelCategory, setFuelCategory] = useState<string | null>(product.fuelCategory)
+  const [category, setCategory] = useState<string | null>(product.category)
   const [stockQty, setStockQty] = useState(product.stockQty != null ? product.stockQty.toString() : '')
 
   const isCombustible = product.type === 'COMBUSTIBLE'
@@ -406,7 +406,7 @@ function EditProductDialog({ product, onClose, onSave }: {
           {isCombustible ? (
             <div className="space-y-2">
               <Label>Tipo de combustible</Label>
-              <Select value={fuelCategory} onValueChange={setFuelCategory}>
+              <Select value={fuelCategory ?? ''} onValueChange={(v) => setFuelCategory(v || null)}>
                 <SelectTrigger><SelectValue placeholder="Sin categoría" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="REGULAR">Regular</SelectItem>
@@ -419,7 +419,7 @@ function EditProductDialog({ product, onClose, onSave }: {
             <>
               <div className="space-y-2">
                 <Label>Categoría</Label>
-                <Select value={category} onValueChange={setCategory}>
+                <Select value={category ?? ''} onValueChange={(v) => setCategory(v || null)}>
                   <SelectTrigger><SelectValue placeholder="Sin categoría" /></SelectTrigger>
                   <SelectContent>
                     {PRODUCT_CATS.map(cat => (

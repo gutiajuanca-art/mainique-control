@@ -9,7 +9,7 @@ services:
       POSTGRES_PASSWORD: mainique2026
       POSTGRES_DB: mainique_control
     ports:
-      - '5432:5432'
+      - '127.0.0.1:5434:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
@@ -23,7 +23,7 @@ services:
     image: redis:7-alpine
     container_name: mainique_redis
     ports:
-      - '6379:6379'
+      - '127.0.0.1:6381:6379'
     volumes:
       - redis_data:/data
     restart: unless-stopped

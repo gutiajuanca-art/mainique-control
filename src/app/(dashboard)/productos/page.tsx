@@ -378,9 +378,10 @@ function EditProductDialog({ product, onClose, onSave }: {
   onClose: () => void
   onSave: (id: string, data: Record<string, unknown>) => void
 }) {
+  const [name, setName] = useState(product.name)
   const [price, setPrice] = useState(product.price.toString())
-  const [fuelCategory, setFuelCategory] = useState<string | null>(product.fuelCategory)
-  const [category, setCategory] = useState<string | null>(product.category)
+  const [fuelCategory, setFuelCategory] = useState<string>(product.fuelCategory ?? '')
+  const [category, setCategory] = useState<string>(product.category ?? '')
   const [stockQty, setStockQty] = useState(product.stockQty != null ? product.stockQty.toString() : '')
 
   const isCombustible = product.type === 'COMBUSTIBLE'
@@ -391,6 +392,11 @@ function EditProductDialog({ product, onClose, onSave }: {
         <DialogHeader><DialogTitle>Editar — {product.name}</DialogTitle></DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">
+            <Label>Nombre</Label>
+            <Input value={name} onChange={e => setName(e.target.value)} />
+          </div>
+
+          <div className="space-y-2">
             <Label>Precio (S/)</Label>
             <Input type="number" step="0.01"
               onKeyDown={(e) => ['e','E','+','-'].includes(e.key) && e.preventDefault()}
@@ -400,33 +406,27 @@ function EditProductDialog({ product, onClose, onSave }: {
           {isCombustible ? (
             <div className="space-y-2">
               <Label>Tipo de combustible</Label>
-              <div className="flex gap-2">
-                {FUEL_CATS.map(cat => (
-                  <button key={cat} type="button"
-                    onClick={() => setFuelCategory(fuelCategory === cat ? null : cat)}
-                    className={cn('px-3 py-1.5 rounded-md border text-sm transition-colors',
-                      fuelCategory === cat ? 'border-blue-500 bg-blue-100 text-blue-800 font-medium' : 'border-border hover:bg-muted/50'
-                    )}>
-                    {FUEL_CAT_LABELS[cat]}
-                  </button>
-                ))}
-              </div>
+              <Select value={fuelCategory} onValueChange={setFuelCategory}>
+                <SelectTrigger><SelectValue placeholder="Sin categoría" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="REGULAR">Regular</SelectItem>
+                  <SelectItem value="PREMIUM">Premium</SelectItem>
+                  <SelectItem value="DIESEL">Diesel</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           ) : (
             <>
               <div className="space-y-2">
-                <Label>Categoría del producto</Label>
-                <div className="flex flex-wrap gap-2">
-                  {PRODUCT_CATS.map(cat => (
-                    <button key={cat} type="button"
-                      onClick={() => setCategory(category === cat ? null : cat)}
-                      className={cn('px-3 py-1.5 rounded-md border text-sm transition-colors',
-                        category === cat ? 'border-green-500 bg-green-100 text-green-800 font-medium' : 'border-border hover:bg-muted/50'
-                      )}>
-                      {cat}
-                    </button>
-                  ))}
-                </div>
+                <Label>Categoría</Label>
+                <Select value={category} onValueChange={setCategory}>
+                  <SelectTrigger><SelectValue placeholder="Sin categoría" /></SelectTrigger>
+                  <SelectContent>
+                    {PRODUCT_CATS.map(cat => (
+                      <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-2">
                 <Label>Stock actual ({UNIT_LABELS[product.unit] ?? product.unit}s)</Label>
@@ -442,11 +442,14 @@ function EditProductDialog({ product, onClose, onSave }: {
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancelar</Button>
           <Button onClick={() => {
-            const data: Record<string, unknown> = { price: parseFloat(price) }
+            const data: Record<string, unknown> = {
+              name: name.trim(),
+              price: parseFloat(price),
+            }
             if (isCombustible) {
-              data.fuelCategory = fuelCategory
+              data.fuelCategory = fuelCategory || null
             } else {
-              data.category = category
+              data.category = category || null
               data.stockQty = stockQty !== '' ? parseFloat(stockQty) : null
             }
             onSave(product.id, data)

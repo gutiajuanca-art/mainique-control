@@ -38,6 +38,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Datos inválidos', details: parsed.error.flatten() }, { status: 422 })
   }
 
+  if (parsed.data.type === 'COMBUSTIBLE' && (session.user.role as UserRole) !== 'ADMIN') {
+    return NextResponse.json({ error: 'Solo administradores pueden crear productos de tipo combustible' }, { status: 403 })
+  }
+
   const product = await prisma.product.create({ data: parsed.data })
   await cacheDel(CACHE_KEYS.ACTIVE_PRODUCTS)
   return NextResponse.json(product, { status: 201 })

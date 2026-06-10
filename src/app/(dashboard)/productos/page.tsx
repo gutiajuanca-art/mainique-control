@@ -16,6 +16,9 @@ import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { createProductSchema, CreateProductInput } from '@/lib/validations'
 import { cn } from '@/lib/utils'
+import { useSession } from 'next-auth/react'
+import { can } from '@/lib/permissions'
+import type { UserRole } from '@prisma/client'
 
 interface Product {
   id: string; name: string; type: string; unit: string
@@ -30,6 +33,10 @@ const FUEL_CAT_LABELS: Record<string, string> = { REGULAR: 'Regular', PREMIUM: '
 const PRODUCT_CATS = ['Aceites', 'Repuestos', 'Lubricantes', 'Limpieza', 'Aditivos', 'Otros'] as const
 
 export default function ProductosPage() {
+  const { data: session } = useSession()
+  const role = (session?.user?.role ?? 'EMPLEADO') as UserRole
+  const isAdmin = role === 'ADMIN'
+
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [showNew, setShowNew] = useState(false)
@@ -85,7 +92,9 @@ export default function ProductosPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Productos</h1>
-        <Button onClick={() => setShowNew(true)}><Plus className="mr-2 h-4 w-4" />Nuevo Producto</Button>
+        {can(role, 'products:create') && (
+          <Button onClick={() => setShowNew(true)}><Plus className="mr-2 h-4 w-4" />Nuevo Producto</Button>
+        )}
       </div>
 
       {loading ? (
@@ -102,6 +111,7 @@ export default function ProductosPage() {
                   onToggle={handleToggle}
                   onEdit={setEditing}
                   onDelete={setDeleting}
+                  canManage={isAdmin}
                 />
               </CardContent>
             </Card>
@@ -118,6 +128,7 @@ export default function ProductosPage() {
                   onEdit={setEditing}
                   onDelete={setDeleting}
                   showStock
+                  canManage={can(role, 'products:edit')}
                 />
               </CardContent>
             </Card>
@@ -133,6 +144,7 @@ export default function ProductosPage() {
         <NewProductDialog
           onClose={() => setShowNew(false)}
           onSuccess={() => { setShowNew(false); fetchProducts(); toast.success('Producto creado') }}
+          isAdmin={isAdmin}
         />
       )}
 
@@ -155,12 +167,13 @@ export default function ProductosPage() {
   )
 }
 
-function ProductTable({ products, onToggle, onEdit, onDelete, showStock = false }: {
+function ProductTable({ products, onToggle, onEdit, onDelete, showStock = false, canManage = true }: {
   products: Product[]
   onToggle: (id: string, current: boolean) => void
   onEdit: (p: Product) => void
   onDelete: (p: Product) => void
   showStock?: boolean
+  canManage?: boolean
 }) {
   const fmt = (n: number) => new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' }).format(n)
   return (
@@ -208,17 +221,21 @@ function ProductTable({ products, onToggle, onEdit, onDelete, showStock = false 
               </td>
             )}
             <td className="py-3 pr-4">
-              <Switch checked={p.isActive} onCheckedChange={() => onToggle(p.id, p.isActive)} />
+              <Switch checked={p.isActive} onCheckedChange={() => onToggle(p.id, p.isActive)} disabled={!canManage} />
             </td>
             <td className="py-3">
-              <div className="flex items-center gap-1">
-                <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => onEdit(p)}>
-                  <Pencil className="h-3 w-3" />
-                </Button>
-                <Button variant="ghost" size="sm" className="h-7 px-2 text-red-500 hover:text-red-700 hover:bg-red-50" onClick={() => onDelete(p)}>
-                  <Trash2 className="h-3 w-3" />
-                </Button>
-              </div>
+              {canManage ? (
+                <div className="flex items-center gap-1">
+                  <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => onEdit(p)}>
+                    <Pencil className="h-3 w-3" />
+                  </Button>
+                  <Button variant="ghost" size="sm" className="h-7 px-2 text-red-500 hover:text-red-700 hover:bg-red-50" onClick={() => onDelete(p)}>
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                </div>
+              ) : (
+                <span className="text-xs text-muted-foreground">—</span>
+              )}
             </td>
           </tr>
         ))}
@@ -227,11 +244,11 @@ function ProductTable({ products, onToggle, onEdit, onDelete, showStock = false 
   )
 }
 
-function NewProductDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
+function NewProductDialog({ onClose, onSuccess, isAdmin }: { onClose: () => void; onSuccess: () => void; isAdmin: boolean }) {
   const [loading, setLoading] = useState(false)
   const { register, control, handleSubmit, watch, formState: { errors } } = useForm<CreateProductInput>({
     resolver: zodResolver(createProductSchema),
-    defaultValues: { type: 'COMBUSTIBLE', unit: 'GALON', fuelCategory: null, category: null },
+    defaultValues: { type: isAdmin ? 'COMBUSTIBLE' : 'ACEITE', unit: isAdmin ? 'GALON' : 'UNIDAD', fuelCategory: null, category: null },
   })
 
   const productType = watch('type')
@@ -268,7 +285,7 @@ function NewProductDialog({ onClose, onSuccess }: { onClose: () => void; onSucce
                 <Select value={field.value} onValueChange={field.onChange}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="COMBUSTIBLE">Combustible</SelectItem>
+                    {isAdmin && <SelectItem value="COMBUSTIBLE">Combustible</SelectItem>}
                     <SelectItem value="ACEITE">Aceite</SelectItem>
                     <SelectItem value="REPUESTO">Repuesto</SelectItem>
                     <SelectItem value="OTRO">Otro</SelectItem>

@@ -19,6 +19,10 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const product = await prisma.product.findUnique({ where: { id } })
   if (!product) return NextResponse.json({ error: 'Producto no encontrado' }, { status: 404 })
 
+  if (product.type === 'COMBUSTIBLE' && (session.user.role as UserRole) !== 'ADMIN') {
+    return NextResponse.json({ error: 'Solo administradores pueden eliminar productos de tipo combustible' }, { status: 403 })
+  }
+
   // Block deletion if product has associated sales
   const salesCount = await prisma.saleItem.count({ where: { productId: id } })
   if (salesCount > 0) {
@@ -59,6 +63,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
 
   const old = await prisma.product.findUnique({ where: { id } })
+  if (!old) return NextResponse.json({ error: 'Producto no encontrado' }, { status: 404 })
+  if (old.type === 'COMBUSTIBLE' && (session.user.role as UserRole) !== 'ADMIN') {
+    return NextResponse.json({ error: 'Solo administradores pueden editar productos de tipo combustible' }, { status: 403 })
+  }
+
   const product = await prisma.product.update({ where: { id }, data: parsed.data })
 
   if (parsed.data.price && old?.price.toString() !== parsed.data.price.toString()) {

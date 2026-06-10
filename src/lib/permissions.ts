@@ -51,7 +51,7 @@ const ADMIN_PERMISSIONS: Permission[] = [
 
 const EMPLEADO_PERMISSIONS: Permission[] = [
   'clients:view', 'clients:create', 'clients:edit',
-  'products:view',
+  'products:view', 'products:create', 'products:edit',
   'sales:create', 'sales:view',
   'credits:create', 'credits:view', 'credits:payment:create',
   'purchaseOrders:create', 'purchaseOrders:view',

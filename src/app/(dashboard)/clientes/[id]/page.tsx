@@ -191,6 +191,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b text-muted-foreground">
+                        <th className="text-left py-2 pr-3 font-medium w-8">#</th>
                         <th className="text-left py-2 pr-4 font-medium">Fecha</th>
                         <th className="text-left py-2 pr-4 font-medium">Descripción</th>
                         <th className="text-right py-2 pr-4 font-medium">Cargo</th>
@@ -201,6 +202,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     <tbody>
                       {statement.movements.map((mov, i) => (
                         <tr key={`${mov.referenceId}-${i}`} className="border-b last:border-0 hover:bg-muted/30">
+                          <td className="py-2 pr-3 text-muted-foreground text-xs">{i + 1}</td>
                           <td className="py-2 pr-4 text-muted-foreground whitespace-nowrap">
                             {format(new Date(mov.date), 'dd/MM/yyyy', { locale: es })}
                           </td>

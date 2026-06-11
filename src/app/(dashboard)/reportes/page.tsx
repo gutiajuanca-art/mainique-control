@@ -282,6 +282,7 @@ export default function ReportesPage() {
                       <table className="w-full text-xs">
                         <thead>
                           <tr className="border-b text-muted-foreground text-left">
+                            <th className="py-2 pr-2 font-medium w-8">#</th>
                             <th className="py-2 pr-3 font-medium">Hora</th>
                             <th className="py-2 pr-3 font-medium">Detalle</th>
                             <th className="py-2 pr-3 font-medium">Cliente</th>
@@ -290,8 +291,9 @@ export default function ReportesPage() {
                           </tr>
                         </thead>
                         <tbody>
-                          {filteredSales.map(sale => (
+                          {filteredSales.map((sale, i) => (
                             <tr key={sale.id} className="border-b last:border-0 hover:bg-muted/20">
+                              <td className="py-2 pr-2 align-top text-muted-foreground text-xs">{i + 1}</td>
                               <td className="py-2 pr-3 align-top text-muted-foreground">
                                 {format(new Date(sale.date), 'HH:mm')}
                               </td>
@@ -326,7 +328,7 @@ export default function ReportesPage() {
                         </tbody>
                         <tfoot>
                           <tr className="border-t font-semibold">
-                            <td colSpan={4} className="py-2 text-right text-muted-foreground pr-3">
+                            <td colSpan={5} className="py-2 text-right text-muted-foreground pr-3">
                               Total ({filteredSales.length} ventas):
                             </td>
                             <td className="py-2 text-right text-blue-700">
@@ -351,6 +353,7 @@ export default function ReportesPage() {
                       <table className="w-full text-xs">
                         <thead>
                           <tr className="border-b text-muted-foreground text-left">
+                            <th className="py-2 pr-2 font-medium w-8">#</th>
                             <th className="py-2 pr-3 font-medium">Hora</th>
                             <th className="py-2 pr-3 font-medium">Descripción</th>
                             <th className="py-2 pr-3 font-medium">Notas</th>
@@ -361,6 +364,7 @@ export default function ReportesPage() {
                         <tbody>
                           {dailyReport.expenses.map((exp, i) => (
                             <tr key={i} className="border-b last:border-0 hover:bg-muted/20">
+                              <td className="py-2 pr-2 text-muted-foreground text-xs">{i + 1}</td>
                               <td className="py-2 pr-3 text-muted-foreground">{format(new Date(exp.date), 'HH:mm')}</td>
                               <td className="py-2 pr-3 font-medium">{exp.description}</td>
                               <td className="py-2 pr-3 text-muted-foreground">{exp.notes ?? '—'}</td>
@@ -371,7 +375,7 @@ export default function ReportesPage() {
                         </tbody>
                         <tfoot>
                           <tr className="border-t font-semibold">
-                            <td colSpan={4} className="py-2 text-right text-muted-foreground pr-3">Total gastos:</td>
+                            <td colSpan={5} className="py-2 text-right text-muted-foreground pr-3">Total gastos:</td>
                             <td className="py-2 text-right text-red-700">{fmt(dailyReport.totalExpenses)}</td>
                           </tr>
                         </tfoot>
@@ -390,6 +394,7 @@ export default function ReportesPage() {
                       <table className="w-full text-xs">
                         <thead>
                           <tr className="border-b text-muted-foreground text-left">
+                            <th className="py-2 pr-2 font-medium w-8">#</th>
                             <th className="py-2 pr-3 font-medium">Hora</th>
                             <th className="py-2 pr-3 font-medium">Método depósito</th>
                             <th className="py-2 pr-3 font-medium">Notas</th>
@@ -400,6 +405,7 @@ export default function ReportesPage() {
                         <tbody>
                           {dailyReport.withdrawals.map((w, i) => (
                             <tr key={i} className="border-b last:border-0 hover:bg-muted/20">
+                              <td className="py-2 pr-2 text-muted-foreground text-xs">{i + 1}</td>
                               <td className="py-2 pr-3 text-muted-foreground">{format(new Date(w.date), 'HH:mm')}</td>
                               <td className="py-2 pr-3 font-medium">{w.depositMethod.replace('_', ' ')}</td>
                               <td className="py-2 pr-3 text-muted-foreground">{w.notes ?? '—'}</td>
@@ -410,7 +416,7 @@ export default function ReportesPage() {
                         </tbody>
                         <tfoot>
                           <tr className="border-t font-semibold">
-                            <td colSpan={4} className="py-2 text-right text-muted-foreground pr-3">Total retiros:</td>
+                            <td colSpan={5} className="py-2 text-right text-muted-foreground pr-3">Total retiros:</td>
                             <td className="py-2 text-right text-violet-700">{fmt(dailyReport.totalWithdrawals)}</td>
                           </tr>
                         </tfoot>

@@ -52,9 +52,9 @@ const ADMIN_PERMISSIONS: Permission[] = [
 const EMPLEADO_PERMISSIONS: Permission[] = [
   'clients:view', 'clients:create', 'clients:edit',
   'products:view', 'products:create', 'products:edit',
-  'sales:create', 'sales:view',
+  'sales:create', 'sales:edit', 'sales:view',
   'credits:create', 'credits:view', 'credits:payment:create',
-  'purchaseOrders:create', 'purchaseOrders:view',
+  'purchaseOrders:create', 'purchaseOrders:edit', 'purchaseOrders:view',
 ]
 
 const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {

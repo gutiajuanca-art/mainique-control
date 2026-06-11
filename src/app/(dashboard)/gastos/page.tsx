@@ -2,10 +2,11 @@
 
 import { useEffect, useState, useRef } from 'react'
 import { format } from 'date-fns'
-import { Plus, Trash2, RefreshCw, Receipt } from 'lucide-react'
+import { Plus, Trash2, RefreshCw, Receipt, Pencil, Loader2 } from 'lucide-react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
+import { useSession } from 'next-auth/react'
 import { createExpenseSchema } from '@/lib/validations'
 import type { z } from 'zod'
 import { Button } from '@/components/ui/button'
@@ -42,11 +43,15 @@ function todayStr() {
 }
 
 export default function GastosPage() {
+  const { data: session } = useSession()
+  const isAdmin = session?.user?.role === 'ADMIN'
+
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [loading, setLoading] = useState(true)
   const [totalDinero, setTotalDinero] = useState(0)
   const [date, setDate] = useState(todayStr())
   const [showForm, setShowForm] = useState(false)
+  const [editTarget, setEditTarget] = useState<Expense | null>(null)
 
   const fetchExpenses = async () => {
     setLoading(true)
@@ -118,17 +123,19 @@ export default function GastosPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-muted-foreground text-left">
+                  <th className="py-2 pr-3 font-medium w-8">#</th>
                   <th className="py-2 pr-4 font-medium">Hora</th>
                   <th className="py-2 pr-4 font-medium">Motivo</th>
                   <th className="py-2 pr-4 font-medium">Tipo</th>
                   <th className="py-2 pr-4 font-medium text-right">Monto</th>
                   <th className="py-2 pr-4 font-medium">Registrado por</th>
-                  <th className="py-2 font-medium"></th>
+                  <th className="py-2 font-medium">Acciones</th>
                 </tr>
               </thead>
               <tbody>
-                {expenses.map(expense => (
+                {expenses.map((expense, i) => (
                   <tr key={expense.id} className="border-b last:border-0 hover:bg-muted/30">
+                    <td className="py-2 pr-3 text-muted-foreground text-xs">{i + 1}</td>
                     <td className="py-2 pr-4 text-muted-foreground">
                       {format(new Date(expense.date), 'HH:mm')}
                     </td>
@@ -152,10 +159,18 @@ export default function GastosPage() {
                     </td>
                     <td className="py-2 pr-4 text-muted-foreground text-xs">{expense.createdBy.name}</td>
                     <td className="py-2">
-                      <Button variant="ghost" size="sm" className="h-7 text-red-600 hover:text-red-700 hover:bg-red-50"
-                        onClick={() => handleDelete(expense.id)}>
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      <div className="flex gap-1">
+                        <Button variant="ghost" size="sm" className="h-7 text-muted-foreground hover:text-foreground"
+                          onClick={() => setEditTarget(expense)}>
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        {isAdmin && (
+                          <Button variant="ghost" size="sm" className="h-7 text-red-600 hover:text-red-700 hover:bg-red-50"
+                            onClick={() => handleDelete(expense.id)}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -169,6 +184,14 @@ export default function GastosPage() {
         <NewExpenseDialog
           onClose={() => setShowForm(false)}
           onSuccess={() => { setShowForm(false); fetchExpenses(); toast.success('Gasto registrado') }}
+        />
+      )}
+
+      {editTarget && (
+        <EditExpenseDialog
+          expense={editTarget}
+          onClose={() => setEditTarget(null)}
+          onSuccess={() => { setEditTarget(null); fetchExpenses(); toast.success('Gasto actualizado') }}
         />
       )}
     </div>
@@ -187,7 +210,6 @@ function NewExpenseDialog({ onClose, onSuccess }: { onClose: () => void; onSucce
   })
 
   const expenseType = watch('expenseType') ?? 'DINERO'
-  const selectedProductId = watch('productId')
 
   useEffect(() => {
     fetch('/api/fuel-stock')
@@ -231,9 +253,7 @@ function NewExpenseDialog({ onClose, onSuccess }: { onClose: () => void; onSucce
             <Controller control={control} name="expenseType"
               render={({ field }) => (
                 <Select value={field.value ?? 'DINERO'} onValueChange={field.onChange}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="DINERO">Dinero en efectivo</SelectItem>
                     <SelectItem value="GALONES">Galones (descuenta tanque)</SelectItem>
@@ -245,27 +265,19 @@ function NewExpenseDialog({ onClose, onSuccess }: { onClose: () => void; onSucce
           {expenseType === 'GALONES' && (
             <div className="space-y-2">
               <Label>Tanque afectado *</Label>
-              <div className="flex flex-wrap gap-2">
-                {fuelProducts.map(p => (
-                  <button key={p.id} type="button"
-                    onClick={() => { /* set productId via Controller below */ }}
-                    className="hidden"
-                  />
-                ))}
-                <Controller control={control} name="productId"
-                  render={({ field }) => (
-                    <Select value={field.value ?? ''} onValueChange={field.onChange}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Seleccionar tanque...">
-                          {field.value ? fuelProducts.find(p => p.id === field.value)?.name : undefined}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {fuelProducts.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  )} />
-              </div>
+              <Controller control={control} name="productId"
+                render={({ field }) => (
+                  <Select value={field.value ?? ''} onValueChange={field.onChange}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Seleccionar tanque...">
+                        {field.value ? fuelProducts.find(p => p.id === field.value)?.name : undefined}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {fuelProducts.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                )} />
             </div>
           )}
 
@@ -316,7 +328,85 @@ function NewExpenseDialog({ onClose, onSuccess }: { onClose: () => void; onSucce
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
             <Button type="submit" disabled={loading}>
-              {loading ? 'Guardando...' : 'Registrar gasto'}
+              {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Guardando...</> : 'Registrar gasto'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function EditExpenseDialog({ expense, onClose, onSuccess }: { expense: Expense; onClose: () => void; onSuccess: () => void }) {
+  const [loading, setLoading] = useState(false)
+  const submittingRef = useRef(false)
+
+  function toDatetimeLocal(iso: string) {
+    const d = new Date(iso)
+    const offset = d.getTimezoneOffset() * 60000
+    return new Date(d.getTime() - offset).toISOString().slice(0, 16)
+  }
+
+  const [description, setDescription] = useState(expense.description)
+  const [amount, setAmount] = useState(expense.expenseType === 'DINERO' ? String(parseFloat(String(expense.amount)).toFixed(2)) : '')
+  const [date, setDate] = useState(toDatetimeLocal(expense.date))
+  const [notes, setNotes] = useState(expense.notes ?? '')
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (submittingRef.current) return
+    if (!description.trim()) { toast.error('Ingresa el motivo'); return }
+
+    submittingRef.current = true
+    setLoading(true)
+    try {
+      const body: Record<string, unknown> = { description: description.trim(), date, notes: notes || null }
+      if (expense.expenseType === 'DINERO') {
+        const amountNum = parseFloat(amount)
+        if (isNaN(amountNum) || amountNum <= 0) { toast.error('Ingresa un monto válido'); return }
+        body.amount = amountNum
+      }
+      const res = await fetch(`/api/expenses/${expense.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      if (res.ok) onSuccess()
+      else { const err = await res.json(); toast.error(err.error ?? 'Error al guardar') }
+    } finally {
+      submittingRef.current = false
+      setLoading(false)
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader><DialogTitle>Editar Gasto</DialogTitle></DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label>Motivo / Descripción *</Label>
+            <Input value={description} onChange={e => setDescription(e.target.value)} />
+          </div>
+          {expense.expenseType === 'DINERO' && (
+            <div className="space-y-2">
+              <Label>Monto (S/) *</Label>
+              <Input type="number" step="0.01" min="0.01" value={amount} onChange={e => setAmount(e.target.value)}
+                onKeyDown={(e) => ['e','E','+','-'].includes(e.key) && e.preventDefault()} />
+            </div>
+          )}
+          <div className="space-y-2">
+            <Label>Fecha y hora</Label>
+            <Input type="datetime-local" value={date} onChange={e => setDate(e.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <Label>Notas</Label>
+            <Input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Observaciones..." />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
+            <Button type="submit" disabled={loading}>
+              {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Guardando...</> : 'Guardar cambios'}
             </Button>
           </DialogFooter>
         </form>

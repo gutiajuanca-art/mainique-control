@@ -112,6 +112,7 @@ export default function ClientesPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-muted-foreground text-left">
+                  <th className="py-3 pr-3 font-medium w-8">#</th>
                   <th className="py-3 pr-4 font-medium">Nombre</th>
                   <th className="py-3 pr-4 font-medium">Tipo</th>
                   <th className="py-3 pr-4 font-medium">DNI</th>
@@ -123,9 +124,10 @@ export default function ClientesPage() {
               </thead>
               <tbody>
                 {clients.length === 0 ? (
-                  <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">No hay clientes registrados</td></tr>
-                ) : clients.map(client => (
+                  <tr><td colSpan={8} className="text-center py-8 text-muted-foreground">No hay clientes registrados</td></tr>
+                ) : clients.map((client, i) => (
                   <tr key={client.id} className={`border-b last:border-0 ${!client.isActive ? 'opacity-50' : 'hover:bg-muted/30'}`}>
+                    <td className="py-3 pr-3 text-muted-foreground text-xs">{i + 1}</td>
                     <td className="py-3 pr-4 font-medium">
                       {client.name}
                       {!client.isActive && <span className="ml-2 text-xs text-muted-foreground">(inactivo)</span>}

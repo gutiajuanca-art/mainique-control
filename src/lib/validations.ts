@@ -165,6 +165,11 @@ export const updatePurchaseOrderSchema = z.object({
   notes: z.string().max(500).optional(),
   fileUrl: z.string().url().optional().or(z.literal('')),
   estimatedPaymentDate: z.string().optional(),
+  institutionName: z.string().min(2).max(200).optional(),
+  orderNumber: z.string().min(1).max(100).optional(),
+  amount: z.number().positive().optional(),
+  gallons: z.number().positive().optional().nullable(),
+  orderDate: z.string().optional(),
 })
 
 // ─── Expense Schema ────────────────────────────────────────────────────────
@@ -177,6 +182,20 @@ export const createExpenseSchema = z.object({
   gallons: z.number().positive().optional(),
   productId: z.string().optional().or(z.literal('')),
   notes: z.string().max(500).optional().or(z.literal('')),
+})
+
+export const updateExpenseSchema = z.object({
+  description: z.string().min(2).max(300).optional(),
+  amount: z.number().positive().optional(),
+  date: z.string().optional(),
+  notes: z.string().max(500).optional().or(z.literal('')),
+})
+
+export const updateSaleSchema = z.object({
+  date: z.string().optional(),
+  discount: z.number().min(0).optional(),
+  observation: z.string().max(500).optional().or(z.literal('')),
+  clientId: z.string().optional().or(z.literal('')),
 })
 
 // ─── Fuel Stock Schema ─────────────────────────────────────────────────────

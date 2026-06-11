@@ -180,6 +180,7 @@ function ProductTable({ products, onToggle, onEdit, onDelete, showStock = false,
     <table className="w-full text-sm">
       <thead>
         <tr className="border-b text-muted-foreground text-left">
+          <th className="py-3 pr-3 font-medium w-8">#</th>
           <th className="py-3 pr-4 font-medium">Nombre</th>
           <th className="py-3 pr-4 font-medium">Categoría</th>
           <th className="py-3 pr-4 font-medium">Unidad</th>
@@ -190,8 +191,9 @@ function ProductTable({ products, onToggle, onEdit, onDelete, showStock = false,
         </tr>
       </thead>
       <tbody>
-        {products.map(p => (
+        {products.map((p, i) => (
           <tr key={p.id} className={cn('border-b last:border-0 hover:bg-muted/30', !p.isActive && 'opacity-50')}>
+            <td className="py-3 pr-3 text-muted-foreground text-xs">{i + 1}</td>
             <td className="py-3 pr-4 font-medium">{p.name}</td>
             <td className="py-3 pr-4">
               {p.type === 'COMBUSTIBLE' ? (

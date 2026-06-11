@@ -129,6 +129,7 @@ export default function RetirosPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-muted-foreground text-left">
+                    <th className="py-2 pr-3 font-medium w-8">#</th>
                     <th className="py-2 pr-4 font-medium">Hora</th>
                     <th className="py-2 pr-4 font-medium">Método depósito</th>
                     <th className="py-2 pr-4 font-medium text-right">Monto</th>
@@ -138,8 +139,9 @@ export default function RetirosPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map(item => (
+                  {items.map((item, i) => (
                     <tr key={item.id} className="border-b last:border-0 hover:bg-muted/30">
+                      <td className="py-3 pr-3 text-muted-foreground text-xs">{i + 1}</td>
                       <td className="py-3 pr-4 text-muted-foreground">
                         {format(new Date(item.date), 'HH:mm')}
                       </td>
@@ -174,7 +176,7 @@ export default function RetirosPage() {
                 </tbody>
                 <tfoot>
                   <tr className="border-t font-semibold">
-                    <td colSpan={2} className="py-2 text-sm">Total del día</td>
+                    <td colSpan={3} className="py-2 text-sm">Total del día</td>
                     <td className="py-2 pr-4 text-right text-violet-700">{fmt(total)}</td>
                     <td colSpan={3} />
                   </tr>

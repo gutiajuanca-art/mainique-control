@@ -1,9 +1,9 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { useSession } from 'next-auth/react'
 import { format } from 'date-fns'
-import { Plus, RefreshCw, RotateCcw } from 'lucide-react'
+import { Plus, RefreshCw, RotateCcw, Pencil, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Label } from '@/components/ui/label'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { SaleStatusBadge, PaymentMethodBadge } from '@/components/dashboard/credit-status-badge'
 import { NewSaleDialog } from '@/components/forms/new-sale-dialog'
 import { VoidSaleDialog } from '@/components/forms/void-sale-dialog'
@@ -61,6 +62,7 @@ export default function VentasPage() {
   const [showNewSale, setShowNewSale] = useState(false)
   const [showLegacySale, setShowLegacySale] = useState(false)
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null)
+  const [editSale, setEditSale] = useState<Sale | null>(null)
   const [unvoidingId, setUnvoidingId] = useState<string | null>(null)
 
   const role = (session?.user?.role ?? 'EMPLEADO') as UserRole
@@ -180,6 +182,7 @@ export default function VentasPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-muted-foreground text-left">
+                    <th className="py-3 pr-3 font-medium w-8">#</th>
                     <th className="py-3 pr-4 font-medium">Fecha/Hora</th>
                     <th className="py-3 pr-4 font-medium">Detalle</th>
                     <th className="py-3 pr-4 font-medium">Cliente</th>
@@ -191,9 +194,10 @@ export default function VentasPage() {
                 </thead>
                 <tbody>
                   {sales.length === 0 ? (
-                    <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">No hay ventas registradas</td></tr>
-                  ) : sales.map((sale) => (
+                    <tr><td colSpan={8} className="text-center py-8 text-muted-foreground">No hay ventas registradas</td></tr>
+                  ) : sales.map((sale, i) => (
                     <tr key={sale.id} className="border-b last:border-0 hover:bg-muted/30">
+                      <td className="py-3 pr-3 align-top text-muted-foreground text-xs">{(page - 1) * 20 + i + 1}</td>
                       <td className="py-3 pr-4 align-top">
                         <div>{format(new Date(sale.date), 'dd/MM/yyyy')}</div>
                         <div className="text-muted-foreground text-xs">{format(new Date(sale.date), 'HH:mm')}</div>
@@ -229,6 +233,16 @@ export default function VentasPage() {
                       </td>
                       <td className="py-3 align-top">
                         <div className="flex flex-col gap-1">
+                          {sale.status === 'ACTIVA' && can(role, 'sales:edit') && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-muted-foreground hover:text-foreground h-7"
+                              onClick={() => setEditSale(sale)}
+                            >
+                              <Pencil className="h-3 w-3 mr-1" />Editar
+                            </Button>
+                          )}
                           {sale.status === 'ACTIVA' && can(role, 'sales:void') && (
                             <Button
                               variant="ghost"
@@ -301,6 +315,81 @@ export default function VentasPage() {
           onSuccess={handleVoidSuccess}
         />
       )}
+
+      {editSale && (
+        <EditSaleDialog
+          sale={editSale}
+          onClose={() => setEditSale(null)}
+          onSuccess={() => { setEditSale(null); fetchSales(); toast.success('Venta actualizada') }}
+        />
+      )}
     </div>
+  )
+}
+
+function EditSaleDialog({ sale, onClose, onSuccess }: { sale: Sale; onClose: () => void; onSuccess: () => void }) {
+  const submittingRef = useRef(false)
+  const [loading, setLoading] = useState(false)
+
+  function toDatetimeLocal(iso: string) {
+    const d = new Date(iso)
+    const offset = d.getTimezoneOffset() * 60000
+    return new Date(d.getTime() - offset).toISOString().slice(0, 16)
+  }
+
+  const [date, setDate] = useState(toDatetimeLocal(sale.date))
+  const [discount, setDiscount] = useState(String(sale.discount ?? 0))
+  const [observation, setObservation] = useState('')
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (submittingRef.current) return
+    submittingRef.current = true
+    setLoading(true)
+    try {
+      const res = await fetch(`/api/sales/${sale.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          date,
+          discount: parseFloat(discount) || 0,
+          observation: observation || undefined,
+        }),
+      })
+      if (res.ok) onSuccess()
+      else { const err = await res.json(); toast.error(err.error ?? 'Error al guardar') }
+    } finally {
+      submittingRef.current = false
+      setLoading(false)
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader><DialogTitle>Editar Venta</DialogTitle></DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label>Fecha y hora</Label>
+            <Input type="datetime-local" value={date} onChange={e => setDate(e.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <Label>Descuento (S/)</Label>
+            <Input type="number" step="0.01" min="0" value={discount} onChange={e => setDiscount(e.target.value)}
+              onKeyDown={(e) => ['e','E','+','-'].includes(e.key) && e.preventDefault()} />
+          </div>
+          <div className="space-y-2">
+            <Label>Observación</Label>
+            <Input value={observation} onChange={e => setObservation(e.target.value)} placeholder="Nota adicional..." />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
+            <Button type="submit" disabled={loading}>
+              {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Guardando...</> : 'Guardar cambios'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }

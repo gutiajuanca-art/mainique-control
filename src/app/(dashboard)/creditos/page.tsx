@@ -185,6 +185,7 @@ export default function CreditosPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-muted-foreground text-left">
+                  <th className="py-3 pr-3 font-medium w-8">#</th>
                   <th className="py-3 pr-4 font-medium">Cliente</th>
                   <th className="py-3 pr-4 font-medium">Créditos</th>
                   <th className="py-3 pr-4 font-medium text-right">Deuda Original</th>
@@ -196,8 +197,8 @@ export default function CreditosPage() {
               </thead>
               <tbody>
                 {groups.length === 0 ? (
-                  <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">No hay créditos</td></tr>
-                ) : groups.map(g => {
+                  <tr><td colSpan={8} className="text-center py-8 text-muted-foreground">No hay créditos</td></tr>
+                ) : groups.map((g, i) => {
                   const isOverdue = g.worstStatus === 'VENCIDO' || g.worstStatus === 'MOROSO'
                   const phone = g.client.phone?.replace(/\D/g, '')
                   const waMsg = phone
@@ -208,6 +209,7 @@ export default function CreditosPage() {
 
                   return (
                     <tr key={g.clientId} className={`border-b last:border-0 ${isOverdue ? 'bg-red-50 hover:bg-red-100' : 'hover:bg-muted/30'}`}>
+                      <td className="py-3 pr-3 text-muted-foreground text-xs">{i + 1}</td>
                       <td className="py-3 pr-4">
                         <div className={`font-medium ${isOverdue ? 'text-red-700' : ''}`}>{g.client.name}</div>
                         <div className="text-xs text-muted-foreground">{g.client.phone ?? <span className="italic">sin teléfono</span>}</div>

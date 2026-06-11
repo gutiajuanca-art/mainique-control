@@ -367,6 +367,7 @@ function HistoryDialog({ product, onClose }: { product: FuelProduct; onClose: ()
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-background">
                 <tr className="border-b text-muted-foreground text-left">
+                  <th className="py-2 pr-2 font-medium w-8">#</th>
                   <th className="py-2 pr-3 font-medium">Fecha ingreso</th>
                   <th className="py-2 pr-3 font-medium">Registrado</th>
                   <th className="py-2 pr-3 font-medium text-right">Antes</th>
@@ -378,7 +379,7 @@ function HistoryDialog({ product, onClose }: { product: FuelProduct; onClose: ()
                 </tr>
               </thead>
               <tbody>
-                {logs.map(log => {
+                {logs.map((log, i) => {
                   const delta = parseFloat(log.delta.toString())
                   const before = parseFloat(log.gallonsBefore.toString())
                   const after = parseFloat(log.gallonsAfter.toString())
@@ -386,6 +387,7 @@ function HistoryDialog({ product, onClose }: { product: FuelProduct; onClose: ()
 
                   return (
                     <tr key={log.id} className="border-b last:border-0 hover:bg-muted/30">
+                      <td className="py-2 pr-2 text-muted-foreground text-xs">{i + 1}</td>
                       <td className="py-2 pr-3 text-muted-foreground whitespace-nowrap">
                         {log.date
                           ? format(new Date(log.date), 'dd/MM/yy')

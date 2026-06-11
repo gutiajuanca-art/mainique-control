@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react'
 import { format } from 'date-fns'
-import { Plus, RefreshCw } from 'lucide-react'
+import { Plus, RefreshCw, Pencil } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -34,6 +34,7 @@ export default function OrdenesCompraPage() {
   const [total, setTotal] = useState(0)
   const [statusFilter, setStatusFilter] = useState('all')
   const [showNew, setShowNew] = useState(false)
+  const [editTarget, setEditTarget] = useState<Order | null>(null)
 
   const fetchOrders = useCallback(async () => {
     setLoading(true)
@@ -92,6 +93,7 @@ export default function OrdenesCompraPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b text-muted-foreground text-left">
+                  <th className="py-3 pr-3 font-medium w-8">#</th>
                   <th className="py-3 pr-4 font-medium">Institución</th>
                   <th className="py-3 pr-4 font-medium">N° Orden</th>
                   <th className="py-3 pr-4 font-medium">Cliente</th>
@@ -99,14 +101,15 @@ export default function OrdenesCompraPage() {
                   <th className="py-3 pr-4 font-medium">Vencimiento</th>
                   <th className="py-3 pr-4 font-medium text-right">Monto</th>
                   <th className="py-3 pr-4 font-medium">Estado</th>
-                  <th className="py-3 font-medium">Cambiar Estado</th>
+                  <th className="py-3 font-medium">Acciones</th>
                 </tr>
               </thead>
               <tbody>
                 {orders.length === 0 ? (
-                  <tr><td colSpan={8} className="text-center py-8 text-muted-foreground">No hay órdenes de compra</td></tr>
-                ) : orders.map(order => (
+                  <tr><td colSpan={9} className="text-center py-8 text-muted-foreground">No hay órdenes de compra</td></tr>
+                ) : orders.map((order, i) => (
                   <tr key={order.id} className="border-b last:border-0 hover:bg-muted/30">
+                    <td className="py-3 pr-3 text-muted-foreground text-xs">{i + 1}</td>
                     <td className="py-3 pr-4 font-medium">{order.institutionName}</td>
                     <td className="py-3 pr-4 text-muted-foreground">{order.orderNumber}</td>
                     <td className="py-3 pr-4">{order.client.name}</td>
@@ -117,18 +120,24 @@ export default function OrdenesCompraPage() {
                     <td className="py-3 pr-4 text-right font-semibold">{fmt(order.amount)}</td>
                     <td className="py-3 pr-4"><OrderStatusBadge status={order.status} /></td>
                     <td className="py-3">
-                      <Select value={order.status} onValueChange={(v) => { if (v) handleStatusChange(order.id, v) }}>
-                        <SelectTrigger className="h-7 w-36 text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="PENDIENTE">Pendiente</SelectItem>
-                          <SelectItem value="FACTURADA">Facturada</SelectItem>
-                          <SelectItem value="COBRADA">Cobrada</SelectItem>
-                          <SelectItem value="VENCIDA">Vencida</SelectItem>
-                          <SelectItem value="MOROSA">Morosa</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <div className="flex items-center gap-1">
+                        <Button variant="ghost" size="sm" className="h-7 text-muted-foreground hover:text-foreground"
+                          onClick={() => setEditTarget(order)}>
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Select value={order.status} onValueChange={(v) => { if (v) handleStatusChange(order.id, v) }}>
+                          <SelectTrigger className="h-7 w-36 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="PENDIENTE">Pendiente</SelectItem>
+                            <SelectItem value="FACTURADA">Facturada</SelectItem>
+                            <SelectItem value="COBRADA">Cobrada</SelectItem>
+                            <SelectItem value="VENCIDA">Vencida</SelectItem>
+                            <SelectItem value="MOROSA">Morosa</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -142,6 +151,14 @@ export default function OrdenesCompraPage() {
         <NewOrderDialog
           onClose={() => setShowNew(false)}
           onSuccess={() => { setShowNew(false); fetchOrders(); toast.success('Orden creada') }}
+        />
+      )}
+
+      {editTarget && (
+        <EditOrderDialog
+          order={editTarget}
+          onClose={() => setEditTarget(null)}
+          onSuccess={() => { setEditTarget(null); fetchOrders(); toast.success('Orden actualizada') }}
         />
       )}
     </div>
@@ -230,6 +247,78 @@ function NewOrderDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
             <Button type="submit" disabled={loading}>Crear Orden</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function EditOrderDialog({ order, onClose, onSuccess }: { order: Order; onClose: () => void; onSuccess: () => void }) {
+  const [loading, setLoading] = useState(false)
+  const [institutionName, setInstitutionName] = useState(order.institutionName)
+  const [orderNumber, setOrderNumber] = useState(order.orderNumber)
+  const [amount, setAmount] = useState(String(order.amount))
+  const [gallons, setGallons] = useState(order.gallons != null ? String(order.gallons) : '')
+  const [estimatedPaymentDate, setEstimatedPaymentDate] = useState(
+    order.estimatedPaymentDate ? order.estimatedPaymentDate.split('T')[0] : ''
+  )
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const amountNum = parseFloat(amount)
+    if (isNaN(amountNum) || amountNum <= 0) { toast.error('Monto inválido'); return }
+    setLoading(true)
+    const res = await fetch(`/api/purchase-orders/${order.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        institutionName,
+        orderNumber,
+        amount: amountNum,
+        gallons: gallons ? parseFloat(gallons) : null,
+        estimatedPaymentDate: estimatedPaymentDate || undefined,
+      }),
+    })
+    setLoading(false)
+    if (res.ok) onSuccess()
+    else { const e = await res.json(); toast.error(e.error ?? 'Error al guardar') }
+  }
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-md">
+        <DialogHeader><DialogTitle>Editar Orden de Compra</DialogTitle></DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label>Institución *</Label>
+            <Input value={institutionName} onChange={e => setInstitutionName(e.target.value)} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label>N° de Orden *</Label>
+              <Input value={orderNumber} onChange={e => setOrderNumber(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label>Monto Total (S/) *</Label>
+              <Input type="number" step="0.01" value={amount} onChange={e => setAmount(e.target.value)}
+                onKeyDown={(e) => ['e','E','+','-'].includes(e.key) && e.preventDefault()} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label>Galones</Label>
+              <Input type="number" step="0.01" value={gallons} onChange={e => setGallons(e.target.value)}
+                onKeyDown={(e) => ['e','E','+','-'].includes(e.key) && e.preventDefault()} />
+            </div>
+            <div className="space-y-2">
+              <Label>Fecha estimada de pago</Label>
+              <Input type="date" value={estimatedPaymentDate} onChange={e => setEstimatedPaymentDate(e.target.value)} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
+            <Button type="submit" disabled={loading}>{loading ? 'Guardando...' : 'Guardar cambios'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

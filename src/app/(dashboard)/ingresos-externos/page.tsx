@@ -179,6 +179,7 @@ export default function IngresosExternosPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-muted-foreground text-left">
+                    <th className="py-2 pr-3 font-medium w-8">#</th>
                     <th className="py-2 pr-4 font-medium">Nombre</th>
                     <th className="py-2 pr-4 font-medium">Celular</th>
                     <th className="py-2 pr-4 font-medium">Fecha elegible</th>
@@ -190,7 +191,7 @@ export default function IngresosExternosPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredItems.map(item => {
+                  {filteredItems.map((item, i) => {
                     const monto = parseFloat(String(item.monto))
                     const pagado = parseFloat(String(item.montoPagado))
                     const pendiente = Math.max(0, monto - pagado)
@@ -198,6 +199,7 @@ export default function IngresosExternosPage() {
 
                     return (
                       <tr key={item.id} className="border-b last:border-0 hover:bg-muted/30 align-top">
+                        <td className="py-3 pr-3 align-middle text-muted-foreground text-xs">{i + 1}</td>
                         <td className="py-3 pr-4 align-middle">
                           <div className="font-medium">{item.nombre}</div>
                           {item.notes && <div className="text-xs text-muted-foreground">{item.notes}</div>}
@@ -269,7 +271,7 @@ export default function IngresosExternosPage() {
                 </tbody>
                 <tfoot>
                   <tr className="border-t font-semibold">
-                    <td colSpan={3} className="py-2 pr-4 text-sm">Total</td>
+                    <td colSpan={4} className="py-2 pr-4 text-sm">Total</td>
                     <td className="py-2 pr-4 text-right">{fmt(filteredItems.reduce((s, i) => s + parseFloat(String(i.monto)), 0))}</td>
                     <td className="py-2 pr-4 text-right text-emerald-700">{fmt(cobradoTotal)}</td>
                     <td colSpan={3} className="py-2 pr-4 text-sm text-orange-600">Pendiente: {fmt(pendienteTotal)}</td>

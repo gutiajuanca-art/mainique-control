@@ -69,6 +69,8 @@ export function LegacySaleDialog({ open, onClose, onSuccess }: Props) {
   const [paymentType, setPaymentType] = useState<PaymentType>('COMPLETO')
   const [cashMethod, setCashMethod] = useState<CashMethod>('EFECTIVO')
   const [discount, setDiscount] = useState(0)
+  const [registerClientOnComplete, setRegisterClientOnComplete] = useState(false)
+  const [clientPersonType, setClientPersonType] = useState<'persona' | 'entidad'>('persona')
 
   const [fuelItems, setFuelItems] = useState<FuelItem[]>([EMPTY_FUEL_ITEM()])
   const [productItems, setProductItems] = useState<ProductItem[]>([])
@@ -114,6 +116,8 @@ export function LegacySaleDialog({ open, onClose, onSuccess }: Props) {
       setPaymentType('COMPLETO')
       setCashMethod('EFECTIVO')
       setDiscount(0)
+      setRegisterClientOnComplete(false)
+      setClientPersonType('persona')
     }
   }, [open])
 
@@ -155,15 +159,27 @@ export function LegacySaleDialog({ open, onClose, onSuccess }: Props) {
   const total = Math.max(0, subtotal - discount)
   const pendingAfterAdvance = Math.max(0, total - (advancePayment || 0))
 
-  const needsClient = paymentType !== 'COMPLETO'
+  const needsClient = paymentType === 'ORDEN_COMPRA'
+    ? false
+    : paymentType !== 'COMPLETO' || registerClientOnComplete
   const isDebt = paymentType === 'CON_DEUDA'
   const isFiado = paymentType === 'CREDITO'
   const isOrder = paymentType === 'ORDEN_COMPRA'
 
   const onSubmit = async (formData: CreateSaleInput) => {
-    if (needsClient && !formData.clientData?.name?.trim()) {
-      toast.error('El nombre del cliente es obligatorio')
-      return
+    if (needsClient) {
+      if (!formData.clientData?.name?.trim()) {
+        toast.error('El nombre del cliente es obligatorio')
+        return
+      }
+      if (clientPersonType === 'persona' && !formData.clientData?.dni?.trim()) {
+        toast.error('El DNI es obligatorio')
+        return
+      }
+      if (clientPersonType === 'entidad' && !formData.clientData?.ruc?.trim()) {
+        toast.error('El RUC es obligatorio')
+        return
+      }
     }
 
     const items: CreateSaleInput['items'] = []
@@ -212,7 +228,7 @@ export function LegacySaleDialog({ open, onClose, onSuccess }: Props) {
           paymentMethod,
           discount,
           clientId: undefined,
-          clientData: needsClient ? formData.clientData : undefined,
+          clientData: needsClient ? { ...formData.clientData, clientType: clientPersonType } : undefined,
           advancePayment: isDebt ? (formData.advancePayment ?? 0) : 0,
           advancePaymentMethod: isDebt ? (formData.advancePaymentMethod ?? 'EFECTIVO') : undefined,
           isLegacy: true,
@@ -450,48 +466,81 @@ export function LegacySaleDialog({ open, onClose, onSuccess }: Props) {
           </div>
 
           {paymentType === 'COMPLETO' && (
-            <div className="space-y-2">
-              <Label className="text-sm">Forma de cobro</Label>
-              <div className="flex flex-wrap gap-2">
-                {CASH_METHODS.map(m => (
-                  <button key={m.value} type="button" onClick={() => setCashMethod(m.value)}
-                    className={cn(
-                      'px-3 py-1.5 rounded-md border text-sm transition-colors',
-                      cashMethod === m.value
-                        ? 'border-amber-500 bg-amber-100 text-amber-800 font-medium'
-                        : 'border-border hover:bg-muted/50'
-                    )}>
-                    {m.label}
-                  </button>
-                ))}
+            <>
+              <div className="space-y-2">
+                <Label className="text-sm">Forma de cobro</Label>
+                <div className="flex flex-wrap gap-2">
+                  {CASH_METHODS.map(m => (
+                    <button key={m.value} type="button" onClick={() => setCashMethod(m.value)}
+                      className={cn(
+                        'px-3 py-1.5 rounded-md border text-sm transition-colors',
+                        cashMethod === m.value
+                          ? 'border-amber-500 bg-amber-100 text-amber-800 font-medium'
+                          : 'border-border hover:bg-muted/50'
+                      )}>
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <label className="flex items-center gap-2 cursor-pointer select-none w-fit">
+                <input
+                  type="checkbox"
+                  checked={registerClientOnComplete}
+                  onChange={e => setRegisterClientOnComplete(e.target.checked)}
+                  className="h-4 w-4 rounded border-border"
+                />
+                <span className="text-sm text-muted-foreground">Registrar cliente</span>
+              </label>
+            </>
+          )}
+
+          {needsClient && (
+            <div className="space-y-3 border rounded-lg p-4 bg-muted/20">
+              <div>
+                <Label className="text-sm font-semibold">Datos del cliente</Label>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Si ya existe por {clientPersonType === 'persona' ? 'DNI' : 'RUC'} se vinculará automáticamente
+                </p>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Tipo de persona</Label>
+                <Select value={clientPersonType} onValueChange={v => setClientPersonType(v as 'persona' | 'entidad')}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="persona">Persona natural</SelectItem>
+                    <SelectItem value="entidad">Entidad / Empresa</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">{clientPersonType === 'entidad' ? 'Razón social' : 'Nombre completo'} *</Label>
+                <Input {...register('clientData.name')} placeholder={clientPersonType === 'entidad' ? 'Razón social' : 'Nombre completo'} autoComplete="off" />
+                {errors.clientData?.name && <p className="text-xs text-red-500">{errors.clientData.name.message}</p>}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {clientPersonType === 'persona' ? (
+                  <div className="space-y-1">
+                    <Label className="text-xs">DNI *</Label>
+                    <Input {...register('clientData.dni')} placeholder="12345678" maxLength={8} autoComplete="off" />
+                    {errors.clientData?.dni && <p className="text-xs text-red-500">{errors.clientData.dni.message}</p>}
+                  </div>
+                ) : (
+                  <div className="space-y-1">
+                    <Label className="text-xs">RUC *</Label>
+                    <Input {...register('clientData.ruc')} placeholder="20XXXXXXXXX" maxLength={11} autoComplete="off" />
+                    {errors.clientData?.ruc && <p className="text-xs text-red-500">{errors.clientData.ruc.message}</p>}
+                  </div>
+                )}
+                <div className="space-y-1">
+                  <Label className="text-xs">Celular</Label>
+                  <Input {...register('clientData.phone')} placeholder="999 000 000" maxLength={9} autoComplete="off" />
+                </div>
               </div>
             </div>
           )}
-
-          {/* Datos del cliente (siempre requerido en ventas antiguas para tener historial) */}
-          <div className="space-y-3 border rounded-lg p-4 bg-muted/20">
-            <div>
-              <Label className="text-sm font-semibold">Datos del cliente *</Label>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Si ya existe por DNI se vinculará automáticamente
-              </p>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Nombre completo *</Label>
-              <Input {...register('clientData.name')} placeholder="Nombre completo" autoComplete="off" />
-              {errors.clientData?.name && <p className="text-xs text-red-500">{errors.clientData.name.message}</p>}
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label className="text-xs">DNI *</Label>
-                <Input {...register('clientData.dni')} placeholder="12345678" maxLength={8} autoComplete="off" />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Celular</Label>
-                <Input {...register('clientData.phone')} placeholder="999 000 000" maxLength={9} autoComplete="off" />
-              </div>
-            </div>
-          </div>
 
           {isDebt && (
             <div className="space-y-3 border rounded-lg p-4 bg-yellow-50 border-yellow-200">

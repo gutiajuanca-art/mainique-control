@@ -74,7 +74,7 @@ function minDatetimeLocal() {
   return new Date(d.getTime() - offset).toISOString().slice(0, 16)
 }
 
-const EMPTY_FUEL_ITEM = (): FuelItem => ({ fuelCat: '', inputMode: 'soles', inputValue: 0, unitPrice: 0 })
+const EMPTY_FUEL_ITEM = (): FuelItem => ({ fuelCat: '', inputMode: 'gallons', inputValue: 1, unitPrice: 0 })
 
 export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
   const [products, setProducts] = useState<Product[]>([])

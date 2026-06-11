@@ -61,7 +61,13 @@ function blockLetterKeys(e: React.KeyboardEvent<HTMLInputElement>) {
   if (['e', 'E', '+', '-'].includes(e.key)) e.preventDefault()
 }
 
-const EMPTY_FUEL_ITEM = (): FuelItem => ({ fuelCat: '', inputMode: 'soles', inputValue: 0, unitPrice: 0 })
+function nowDatetimeLocal() {
+  const now = new Date()
+  const offset = now.getTimezoneOffset() * 60000
+  return new Date(now.getTime() - offset).toISOString().slice(0, 16)
+}
+
+const EMPTY_FUEL_ITEM = (): FuelItem => ({ fuelCat: '', inputMode: 'gallons', inputValue: 1, unitPrice: 0 })
 
 export function LegacySaleDialog({ open, onClose, onSuccess }: Props) {
   const [products, setProducts] = useState<Product[]>([])
@@ -87,7 +93,7 @@ export function LegacySaleDialog({ open, onClose, onSuccess }: Props) {
   const { register, control, handleSubmit, watch, formState: { errors } } = useForm<CreateSaleInput>({
     resolver: zodResolver(createSaleSchema),
     defaultValues: {
-      date: '',
+      date: nowDatetimeLocal(),
       paymentMethod: 'EFECTIVO',
       items: [{ productId: 'placeholder', inputMode: 'soles', inputValue: 1, unitPrice: 1, quantity: 1 }],
       advancePayment: 0,
@@ -124,9 +130,12 @@ export function LegacySaleDialog({ open, onClose, onSuccess }: Props) {
   const updateFuelItem = (idx: number, patch: Partial<FuelItem>) =>
     setFuelItems(prev => prev.map((item, i) => i === idx ? { ...item, ...patch } : item))
 
-  // En venta antigua: seleccionar combustible NO auto-rellena el precio
   const selectFuelCat = (idx: number, cat: string) => {
-    setFuelItems(prev => prev.map((item, i) => i === idx ? { ...item, fuelCat: cat } : item))
+    const fp = fuelProductMap[cat]
+    setFuelItems(prev => prev.map((item, i) => i === idx
+      ? { ...item, fuelCat: cat, unitPrice: fp?.price ?? item.unitPrice }
+      : item
+    ))
   }
 
   const switchFuelMode = (idx: number, newMode: InputMode) => {
@@ -140,9 +149,9 @@ export function LegacySaleDialog({ open, onClose, onSuccess }: Props) {
   const updateProductItem = (idx: number, patch: Partial<ProductItem>) =>
     setProductItems(prev => prev.map((item, i) => i === idx ? { ...item, ...patch } : item))
 
-  // En venta antigua: seleccionar producto NO auto-rellena el precio
   const selectProduct = (idx: number, productId: string) => {
-    updateProductItem(idx, { productId })
+    const p = nonFuelProducts.find(x => x.id === productId)
+    updateProductItem(idx, { productId, unitPrice: p?.price ?? 0 })
   }
 
   const fuelTotal = fuelItems.reduce((sum, e) => {

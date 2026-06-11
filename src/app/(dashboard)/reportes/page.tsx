@@ -19,7 +19,7 @@ const fmt = (n: number) => new Intl.NumberFormat('es-PE', { style: 'currency', c
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899']
 
 interface DailyReport {
-  date: string; totalSales: number; totalExpenses: number; netIncome: number
+  date: string; totalSales: number; totalExpenses: number; totalWithdrawals: number; netIncome: number
   totalCash: number; totalYape: number
   totalBcp: number; totalBbva: number; totalBancoNacion: number; totalOthers: number
   creditPaymentsReceived: number; totalCreditsGenerated: number; totalOrdersGenerated: number; totalVoided: number
@@ -165,11 +165,18 @@ export default function ReportesPage() {
                     <p className="text-xs text-red-500 mt-1">gastos en dinero</p>
                   </CardContent>
                 </Card>
+                <Card className="border-violet-300 bg-violet-50">
+                  <CardContent className="pt-4 pb-3">
+                    <p className="text-xs text-violet-600 font-medium">Retiros en Efectivo</p>
+                    <p className="text-lg font-bold text-violet-800">{fmt(dailyReport.totalWithdrawals)}</p>
+                    <p className="text-xs text-violet-500 mt-1">depósitos entregados en efectivo</p>
+                  </CardContent>
+                </Card>
                 <Card className="border-green-300 bg-green-50">
                   <CardContent className="pt-4 pb-3">
                     <p className="text-xs text-green-600 font-medium">Ingreso Neto</p>
                     <p className="text-lg font-bold text-green-800">{fmt(dailyReport.netIncome)}</p>
-                    <p className="text-xs text-green-500 mt-1">ingresado − gastos</p>
+                    <p className="text-xs text-green-500 mt-1">ingresado − gastos − retiros</p>
                   </CardContent>
                 </Card>
                 {[

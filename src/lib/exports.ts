@@ -22,6 +22,10 @@ export function exportDailyReportExcel(report: DailyReportData): Uint8Array {
     ['Créditos generados', report.totalCreditsGenerated],
     ['Órdenes de Compra', report.totalOrdersGenerated],
     ['Ventas Anuladas', report.totalVoided],
+    [],
+    ['Gastos del Grifo', report.totalExpenses],
+    ['Retiros en Efectivo', report.totalWithdrawals],
+    ['Ingreso Neto', report.netIncome],
   ]
   const wsSummary = XLSX.utils.aoa_to_sheet(summaryData)
   XLSX.utils.book_append_sheet(wb, wsSummary, 'Resumen')
@@ -46,6 +50,22 @@ export function exportDailyReportExcel(report: DailyReportData): Uint8Array {
   ]
   const wsSales = XLSX.utils.aoa_to_sheet(salesData)
   XLSX.utils.book_append_sheet(wb, wsSales, 'Ventas')
+
+  const DEPOSIT_LABELS: Record<string, string> = {
+    YAPE: 'Yape', BCP: 'BCP', BBVA: 'BBVA', BANCO_NACION: 'Banco de la Nación', OTROS: 'Otros',
+  }
+  const withdrawalsData = [
+    ['Hora', 'Método depósito', 'Monto (S/)', 'Notas', 'Registrado por'],
+    ...report.withdrawals.map(w => [
+      new Date(w.date).toLocaleString('es-PE'),
+      DEPOSIT_LABELS[w.depositMethod] ?? w.depositMethod,
+      w.amount,
+      w.notes ?? '',
+      w.createdBy,
+    ]),
+    ...(report.withdrawals.length > 0 ? [['', 'TOTAL', report.totalWithdrawals, '', '']] : []),
+  ]
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(withdrawalsData), 'Retiros')
 
   return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Uint8Array
 }

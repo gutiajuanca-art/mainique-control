@@ -94,6 +94,7 @@ model User {
   fuelStockLogs    FuelStockLog[]   @relation("FuelStockLogCreatedBy")
   expenses         Expense[]        @relation("ExpenseCreatedBy")
   externalIncomes  ExternalIncome[] @relation("ExternalIncomeCreatedBy")
+  cashWithdrawals  CashWithdrawal[] @relation("CashWithdrawalCreatedBy")
 
   @@index([email])
   @@index([role])
@@ -398,5 +399,21 @@ model ExternalIncome {
   createdBy User @relation("ExternalIncomeCreatedBy", fields: [createdById], references: [id])
 
   @@index([createdAt])
+  @@index([createdById])
+}
+
+model CashWithdrawal {
+  id            String   @id @default(cuid())
+  amount        Decimal  @db.Decimal(10, 2)
+  depositMethod String   @default("YAPE")
+  notes         String?
+  date          DateTime @default(now())
+  createdById   String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  createdBy User @relation("CashWithdrawalCreatedBy", fields: [createdById], references: [id])
+
+  @@index([date])
   @@index([createdById])
 }

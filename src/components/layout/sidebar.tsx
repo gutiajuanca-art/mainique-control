@@ -20,6 +20,7 @@ import {
   Droplets,
   Receipt,
   DollarSign,
+  Banknote,
 } from 'lucide-react'
 
 const navItems = [
@@ -29,6 +30,7 @@ const navItems = [
   { href: '/creditos', label: 'Créditos', icon: CreditCard, roles: ['ADMIN', 'EMPLEADO'] },
   { href: '/tanque', label: 'Tanque General', icon: Droplets, roles: ['ADMIN', 'EMPLEADO'] },
   { href: '/gastos', label: 'Gastos del Grifo', icon: Receipt, roles: ['ADMIN', 'EMPLEADO'] },
+  { href: '/retiros', label: 'Retiros en Efectivo', icon: Banknote, roles: ['ADMIN', 'EMPLEADO'] },
   { href: '/ordenes-compra', label: 'Órdenes de Compra', icon: ClipboardList, roles: ['ADMIN', 'EMPLEADO'] },
   { href: '/productos', label: 'Productos', icon: Package, roles: ['ADMIN', 'EMPLEADO'] },
   { href: '/reportes', label: 'Reportes', icon: BarChart3, roles: ['ADMIN'] },

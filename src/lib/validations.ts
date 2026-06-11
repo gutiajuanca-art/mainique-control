@@ -203,6 +203,25 @@ export const payExternalIncomeSchema = z.object({
   amount: z.number().positive('El monto debe ser mayor a 0'),
 })
 
+// ─── Cash Withdrawal Schema ────────────────────────────────────────────────
+
+export const DEPOSIT_METHODS = ['YAPE', 'BCP', 'BBVA', 'BANCO_NACION', 'OTROS'] as const
+export type DepositMethod = typeof DEPOSIT_METHODS[number]
+
+export const createCashWithdrawalSchema = z.object({
+  amount: z.number().positive('El monto debe ser mayor a 0'),
+  depositMethod: z.enum(DEPOSIT_METHODS).default('YAPE'),
+  notes: z.string().max(300).optional().or(z.literal('')),
+  date: z.string().optional(),
+})
+
+export const updateCashWithdrawalSchema = z.object({
+  amount: z.number().positive('El monto debe ser mayor a 0').optional(),
+  depositMethod: z.enum(DEPOSIT_METHODS).optional(),
+  notes: z.string().max(300).optional().or(z.literal('')),
+  date: z.string().optional(),
+})
+
 // ─── Daily Closure Schema ──────────────────────────────────────────────────
 
 export const createClosureSchema = z.object({

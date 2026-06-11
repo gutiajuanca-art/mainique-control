@@ -6,7 +6,8 @@ export interface DailyReportData {
   date: string
   totalSales: number           // actual cash received: cash sales + credit payments received
   totalExpenses: number        // cash expenses (DINERO type) deducted
-  netIncome: number            // totalSales - totalExpenses
+  totalWithdrawals: number     // cash withdrawals (retiros en efectivo)
+  netIncome: number            // totalSales - totalExpenses - totalWithdrawals
   totalCash: number
   totalYape: number
   totalBcp: number
@@ -38,7 +39,7 @@ export async function getDailyReport(date: string): Promise<DailyReportData> {
   const endDate = new Date(date)
   endDate.setHours(23, 59, 59, 999)
 
-  const [sales, creditPayments, expenses] = await prisma.$transaction([
+  const [sales, creditPayments, expenses, withdrawals] = await prisma.$transaction([
     prisma.sale.findMany({
       where: { date: { gte: startDate, lte: endDate } },
       include: {
@@ -54,6 +55,10 @@ export async function getDailyReport(date: string): Promise<DailyReportData> {
     }),
     prisma.expense.findMany({
       where: { date: { gte: startDate, lte: endDate }, expenseType: 'DINERO' },
+      select: { amount: true },
+    }),
+    prisma.cashWithdrawal.findMany({
+      where: { date: { gte: startDate, lte: endDate } },
       select: { amount: true },
     }),
   ])
@@ -85,13 +90,15 @@ export async function getDailyReport(date: string): Promise<DailyReportData> {
   const totalOthers = sumByMethod('OTROS')
   const creditPaymentsReceived = creditPayments.reduce((s, p) => s + parseFloat(p.amount.toString()), 0)
   const totalExpenses = expenses.reduce((s, e) => s + parseFloat(e.amount.toString()), 0)
+  const totalWithdrawals = withdrawals.reduce((s, w) => s + parseFloat(w.amount.toString()), 0)
   const grossIncome = totalCash + totalYape + totalBcp + totalBbva + totalBancoNacion + totalOthers + creditPaymentsReceived
 
   const report: DailyReportData = {
     date,
     totalSales: grossIncome,
     totalExpenses,
-    netIncome: grossIncome - totalExpenses,
+    totalWithdrawals,
+    netIncome: grossIncome - totalExpenses - totalWithdrawals,
     totalCash,
     totalYape,
     totalBcp,

@@ -351,9 +351,10 @@ export function NewSaleDialog({ open, onClose, onSuccess }: Props) {
                         {item.inputMode === 'gallons' && (
                           <div className="space-y-1">
                             <Label className="text-xs text-muted-foreground">Precio/galón (S/)</Label>
-                            <Input type="number" step="0.01" min="0" onKeyDown={blockLetterKeys}
+                            <Input type="number" step="0.01" min="0"
                               value={item.unitPrice || ''}
-                              onChange={e => updateFuelItem(idx, { unitPrice: parseFloat(e.target.value) || 0 })} />
+                              readOnly
+                              className="bg-muted cursor-not-allowed" />
                           </div>
                         )}
                         <div className="space-y-1">

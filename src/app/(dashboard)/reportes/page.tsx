@@ -24,6 +24,8 @@ interface DailyReport {
   totalBcp: number; totalBbva: number; totalBancoNacion: number; totalOthers: number
   creditPaymentsReceived: number; totalCreditsGenerated: number; totalOrdersGenerated: number; totalVoided: number
   byProduct: Array<{ productName: string; type: string; totalSoles: number; totalGallons: number }>
+  expenses: Array<{ date: string; description: string; amount: number; notes: string | null; createdBy: string }>
+  withdrawals: Array<{ date: string; depositMethod: string; amount: number; notes: string | null; createdBy: string }>
 }
 
 interface MonthlyReport {
@@ -337,6 +339,86 @@ export default function ReportesPage() {
                   )}
                 </CardContent>
               </Card>
+
+              {/* Gastos del día */}
+              <Card>
+                <CardHeader><CardTitle className="text-base">Gastos del día</CardTitle></CardHeader>
+                <CardContent>
+                  {dailyReport.expenses.length === 0 ? (
+                    <p className="text-sm text-muted-foreground py-4 text-center">Sin gastos registrados para esta fecha</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="border-b text-muted-foreground text-left">
+                            <th className="py-2 pr-3 font-medium">Hora</th>
+                            <th className="py-2 pr-3 font-medium">Descripción</th>
+                            <th className="py-2 pr-3 font-medium">Notas</th>
+                            <th className="py-2 pr-3 font-medium">Registrado por</th>
+                            <th className="py-2 font-medium text-right">Monto</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {dailyReport.expenses.map((exp, i) => (
+                            <tr key={i} className="border-b last:border-0 hover:bg-muted/20">
+                              <td className="py-2 pr-3 text-muted-foreground">{format(new Date(exp.date), 'HH:mm')}</td>
+                              <td className="py-2 pr-3 font-medium">{exp.description}</td>
+                              <td className="py-2 pr-3 text-muted-foreground">{exp.notes ?? '—'}</td>
+                              <td className="py-2 pr-3 text-muted-foreground">{exp.createdBy}</td>
+                              <td className="py-2 text-right font-semibold text-red-700">{fmt(exp.amount)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot>
+                          <tr className="border-t font-semibold">
+                            <td colSpan={4} className="py-2 text-right text-muted-foreground pr-3">Total gastos:</td>
+                            <td className="py-2 text-right text-red-700">{fmt(dailyReport.totalExpenses)}</td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Retiros del día */}
+              {(dailyReport.withdrawals.length > 0) && (
+                <Card>
+                  <CardHeader><CardTitle className="text-base">Retiros en Efectivo del día</CardTitle></CardHeader>
+                  <CardContent>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="border-b text-muted-foreground text-left">
+                            <th className="py-2 pr-3 font-medium">Hora</th>
+                            <th className="py-2 pr-3 font-medium">Método depósito</th>
+                            <th className="py-2 pr-3 font-medium">Notas</th>
+                            <th className="py-2 pr-3 font-medium">Registrado por</th>
+                            <th className="py-2 font-medium text-right">Monto</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {dailyReport.withdrawals.map((w, i) => (
+                            <tr key={i} className="border-b last:border-0 hover:bg-muted/20">
+                              <td className="py-2 pr-3 text-muted-foreground">{format(new Date(w.date), 'HH:mm')}</td>
+                              <td className="py-2 pr-3 font-medium">{w.depositMethod.replace('_', ' ')}</td>
+                              <td className="py-2 pr-3 text-muted-foreground">{w.notes ?? '—'}</td>
+                              <td className="py-2 pr-3 text-muted-foreground">{w.createdBy}</td>
+                              <td className="py-2 text-right font-semibold text-violet-700">{fmt(w.amount)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot>
+                          <tr className="border-t font-semibold">
+                            <td colSpan={4} className="py-2 text-right text-muted-foreground pr-3">Total retiros:</td>
+                            <td className="py-2 text-right text-violet-700">{fmt(dailyReport.totalWithdrawals)}</td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
             </>
           ) : null}
         </TabsContent>

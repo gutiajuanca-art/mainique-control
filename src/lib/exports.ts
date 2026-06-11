@@ -51,6 +51,19 @@ export function exportDailyReportExcel(report: DailyReportData): Uint8Array {
   const wsSales = XLSX.utils.aoa_to_sheet(salesData)
   XLSX.utils.book_append_sheet(wb, wsSales, 'Ventas')
 
+  const expensesData = [
+    ['Hora', 'Descripción', 'Notas', 'Registrado por', 'Monto (S/)'],
+    ...report.expenses.map(e => [
+      new Date(e.date).toLocaleString('es-PE'),
+      e.description,
+      e.notes ?? '',
+      e.createdBy,
+      e.amount,
+    ]),
+    ...(report.expenses.length > 0 ? [['', 'TOTAL', '', '', report.totalExpenses]] : []),
+  ]
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(expensesData), 'Gastos')
+
   const DEPOSIT_LABELS: Record<string, string> = {
     YAPE: 'Yape', BCP: 'BCP', BBVA: 'BBVA', BANCO_NACION: 'Banco de la Nación', OTROS: 'Otros',
   }

@@ -36,6 +36,14 @@ export interface DailyReportData {
     notes: string | null
     createdBy: string
   }>
+  expenses: Array<{
+    date: string
+    description: string
+    expenseType: string
+    amount: number
+    notes: string | null
+    createdBy: string
+  }>
 }
 
 export async function getDailyReport(date: string): Promise<DailyReportData> {
@@ -62,7 +70,8 @@ export async function getDailyReport(date: string): Promise<DailyReportData> {
     }),
     prisma.expense.findMany({
       where: { date: { gte: startDate, lte: endDate }, expenseType: 'DINERO' },
-      select: { amount: true },
+      select: { amount: true, date: true, description: true, expenseType: true, notes: true, createdBy: { select: { name: true } } },
+      orderBy: { date: 'asc' },
     }),
     prisma.cashWithdrawal.findMany({
       where: { date: { gte: startDate, lte: endDate } },
@@ -120,6 +129,14 @@ export async function getDailyReport(date: string): Promise<DailyReportData> {
       .filter((s) => s.status === 'ANULADA')
       .reduce((s, sale) => s + parseFloat(sale.totalSoles.toString()), 0),
     byProduct: Array.from(byProduct.values()),
+    expenses: expenses.map((e) => ({
+      date: e.date.toISOString(),
+      description: e.description,
+      expenseType: e.expenseType,
+      amount: parseFloat(e.amount.toString()),
+      notes: e.notes,
+      createdBy: e.createdBy.name,
+    })),
     withdrawals: withdrawals.map((w) => ({
       date: w.date.toISOString(),
       depositMethod: w.depositMethod,

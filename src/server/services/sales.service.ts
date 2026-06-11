@@ -52,11 +52,17 @@ export async function createSale(input: CreateSaleInput, userId: string) {
     let resolvedClientId: string | null = input.clientId || null
 
     if (input.clientData?.name?.trim()) {
-      const { name, dni, phone } = input.clientData
+      const { name, dni, ruc, clientType, phone } = input.clientData
       const cleanDni = dni?.length === 8 ? dni : null
+      const cleanRuc = ruc?.length === 11 ? ruc : null
+      const type = clientType ?? 'persona'
 
-      if (cleanDni) {
-        const existing = await tx.client.findUnique({ where: { dni: cleanDni } })
+      const lookupKey = type === 'entidad' && cleanRuc
+        ? { ruc: cleanRuc }
+        : cleanDni ? { dni: cleanDni } : null
+
+      if (lookupKey) {
+        const existing = await tx.client.findUnique({ where: lookupKey })
         if (existing) {
           resolvedClientId = existing.id
           if (phone?.trim() && existing.phone !== phone.trim()) {
@@ -67,7 +73,13 @@ export async function createSale(input: CreateSaleInput, userId: string) {
 
       if (!resolvedClientId) {
         const created = await tx.client.create({
-          data: { name: name.trim(), dni: cleanDni, phone: phone?.trim() || null },
+          data: {
+            name: name.trim(),
+            clientType: type,
+            dni: cleanDni,
+            ruc: cleanRuc,
+            phone: phone?.trim() || null,
+          },
         })
         resolvedClientId = created.id
       }

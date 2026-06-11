@@ -89,8 +89,10 @@ export const updateProductSchema = z.object({
 // ─── Inline Client Schema (auto-create from sale form) ────────────────────
 
 export const inlineClientSchema = z.object({
+  clientType: z.enum(['persona', 'entidad']).optional(),
   name: z.string().min(2, 'El nombre debe tener al menos 2 caracteres').max(200),
-  dni: z.string().length(8, 'El DNI debe tener 8 dígitos'),
+  dni: z.string().length(8, 'El DNI debe tener 8 dígitos').optional().or(z.literal('')),
+  ruc: z.string().length(11, 'El RUC debe tener 11 dígitos').optional().or(z.literal('')),
   phone: z.string().max(9, 'El celular debe tener máximo 9 dígitos').optional().or(z.literal('')),
 })
 

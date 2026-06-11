@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useMemo } from 'react'
 import { format } from 'date-fns'
-import { Plus, Trash2, RefreshCw, DollarSign, Loader2, Pencil } from 'lucide-react'
+import { Plus, Trash2, RefreshCw, DollarSign, Loader2, Pencil, Printer, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -38,6 +38,10 @@ export default function IngresosExternosPage() {
   const [payTarget, setPayTarget] = useState<ExternalIncome | null>(null)
   const [editTarget, setEditTarget] = useState<ExternalIncome | null>(null)
 
+  const [filterNombre, setFilterNombre] = useState('')
+  const [filterDesde, setFilterDesde] = useState('')
+  const [filterHasta, setFilterHasta] = useState('')
+
   const fetchItems = async () => {
     setLoading(true)
     const res = await fetch('/api/external-income')
@@ -51,6 +55,18 @@ export default function IngresosExternosPage() {
 
   useEffect(() => { fetchItems() }, [])
 
+  const filteredItems = useMemo(() => {
+    return items.filter(item => {
+      if (filterNombre && !item.nombre.toLowerCase().includes(filterNombre.toLowerCase())) return false
+      const itemDate = item.createdAt.slice(0, 10)
+      if (filterDesde && itemDate < filterDesde) return false
+      if (filterHasta && itemDate > filterHasta) return false
+      return true
+    })
+  }, [items, filterNombre, filterDesde, filterHasta])
+
+  const hasFilter = filterNombre || filterDesde || filterHasta
+
   const handleDelete = async (id: string) => {
     if (!confirm('¿Eliminar este ingreso externo?')) return
     const res = await fetch(`/api/external-income/${id}`, { method: 'DELETE' })
@@ -58,17 +74,29 @@ export default function IngresosExternosPage() {
     else { const e = await res.json(); toast.error(e.error ?? 'Error al eliminar') }
   }
 
-  const pendienteTotal = items.reduce((sum, i) => {
+  const pendienteTotal = filteredItems.reduce((sum, i) => {
     const monto = parseFloat(String(i.monto))
     const pagado = parseFloat(String(i.montoPagado))
     return sum + Math.max(0, monto - pagado)
   }, 0)
 
-  const cobradoTotal = items.reduce((sum, i) => sum + parseFloat(String(i.montoPagado)), 0)
+  const cobradoTotal = filteredItems.reduce((sum, i) => sum + parseFloat(String(i.montoPagado)), 0)
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      {/* Encabezado solo para impresión */}
+      <div className="hidden print:block mb-4">
+        <h1 className="text-xl font-bold">Ingresos Externos — Grifo Mainique</h1>
+        <p className="text-sm text-gray-600">
+          {filterDesde || filterHasta
+            ? `Período: ${filterDesde ? format(new Date(filterDesde + 'T00:00:00'), 'dd/MM/yyyy') : '—'} al ${filterHasta ? format(new Date(filterHasta + 'T00:00:00'), 'dd/MM/yyyy') : '—'}`
+            : `Impreso el ${format(new Date(), 'dd/MM/yyyy HH:mm')}`}
+          {filterNombre ? ` · Filtro: "${filterNombre}"` : ''}
+          {' '}· {filteredItems.length} registro{filteredItems.length !== 1 ? 's' : ''}
+        </p>
+      </div>
+
+      <div className="flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3">
           <DollarSign className="h-6 w-6 text-emerald-600" />
           <div>
@@ -78,10 +106,39 @@ export default function IngresosExternosPage() {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="icon" onClick={fetchItems}><RefreshCw className="h-4 w-4" /></Button>
+          <Button variant="outline" onClick={() => window.print()}>
+            <Printer className="mr-2 h-4 w-4" />Imprimir
+          </Button>
           <Button onClick={() => setShowForm(true)}>
             <Plus className="mr-2 h-4 w-4" />Ingreso Externo
           </Button>
         </div>
+      </div>
+
+      {/* Filtros */}
+      <div className="flex flex-wrap gap-3 items-end print:hidden">
+        <div className="space-y-1 flex-1 min-w-[160px]">
+          <Label className="text-xs text-muted-foreground">Nombre</Label>
+          <Input
+            placeholder="Buscar por nombre..."
+            value={filterNombre}
+            onChange={e => setFilterNombre(e.target.value)}
+            className="h-8 text-sm"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">Desde</Label>
+          <Input type="date" value={filterDesde} onChange={e => setFilterDesde(e.target.value)} className="h-8 text-sm w-36" />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">Hasta</Label>
+          <Input type="date" value={filterHasta} onChange={e => setFilterHasta(e.target.value)} className="h-8 text-sm w-36" />
+        </div>
+        {hasFilter && (
+          <Button variant="ghost" size="sm" className="h-8 text-muted-foreground" onClick={() => { setFilterNombre(''); setFilterDesde(''); setFilterHasta('') }}>
+            <X className="h-3.5 w-3.5 mr-1" />Limpiar
+          </Button>
+        )}
       </div>
 
       {/* Resumen */}
@@ -100,21 +157,23 @@ export default function IngresosExternosPage() {
         </Card>
         <Card>
           <CardContent className="pt-4 pb-3">
-            <p className="text-xs text-muted-foreground">Registros</p>
-            <p className="text-xl font-bold">{items.length}</p>
+            <p className="text-xs text-muted-foreground">Registros{hasFilter ? ' (filtrados)' : ''}</p>
+            <p className="text-xl font-bold">{filteredItems.length}</p>
           </CardContent>
         </Card>
       </div>
 
       <Card>
-        <CardHeader className="pb-3">
+        <CardHeader className="pb-3 print:hidden">
           <CardTitle className="text-base">Listado de ingresos externos</CardTitle>
         </CardHeader>
         <CardContent>
           {loading ? (
             <div className="space-y-3">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12" />)}</div>
-          ) : items.length === 0 ? (
-            <p className="text-center py-8 text-muted-foreground text-sm">Sin registros</p>
+          ) : filteredItems.length === 0 ? (
+            <p className="text-center py-8 text-muted-foreground text-sm">
+              {hasFilter ? 'Sin resultados para los filtros aplicados' : 'Sin registros'}
+            </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -127,11 +186,11 @@ export default function IngresosExternosPage() {
                     <th className="py-2 pr-4 font-medium text-right">Pagado</th>
                     <th className="py-2 pr-4 font-medium">Estado</th>
                     <th className="py-2 pr-4 font-medium">Registrado por</th>
-                    <th className="py-2 font-medium">Acciones</th>
+                    <th className="py-2 font-medium print:hidden">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map(item => {
+                  {filteredItems.map(item => {
                     const monto = parseFloat(String(item.monto))
                     const pagado = parseFloat(String(item.montoPagado))
                     const pendiente = Math.max(0, monto - pagado)
@@ -173,7 +232,7 @@ export default function IngresosExternosPage() {
                           {item.createdBy.name}
                           <div>{format(new Date(item.createdAt), 'dd/MM/yy')}</div>
                         </td>
-                        <td className="py-3 align-middle">
+                        <td className="py-3 align-middle print:hidden">
                           <div className="flex gap-1 flex-wrap">
                             {!isPaid && (
                               <Button
@@ -208,6 +267,14 @@ export default function IngresosExternosPage() {
                     )
                   })}
                 </tbody>
+                <tfoot>
+                  <tr className="border-t font-semibold">
+                    <td colSpan={3} className="py-2 pr-4 text-sm">Total</td>
+                    <td className="py-2 pr-4 text-right">{fmt(filteredItems.reduce((s, i) => s + parseFloat(String(i.monto)), 0))}</td>
+                    <td className="py-2 pr-4 text-right text-emerald-700">{fmt(cobradoTotal)}</td>
+                    <td colSpan={3} className="py-2 pr-4 text-sm text-orange-600">Pendiente: {fmt(pendienteTotal)}</td>
+                  </tr>
+                </tfoot>
               </table>
             </div>
           )}

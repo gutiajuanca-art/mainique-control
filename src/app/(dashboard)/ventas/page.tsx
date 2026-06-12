@@ -388,7 +388,7 @@ function EditSaleDialog({ sale, onClose, onSuccess }: { sale: Sale; onClose: () 
           </div>
           <div className="space-y-2">
             <Label>Forma de pago</Label>
-            <Select value={paymentMethod} onValueChange={setPaymentMethod}>
+            <Select value={paymentMethod} onValueChange={(v) => { if (v) setPaymentMethod(v) }}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 {Object.entries(PAYMENT_METHOD_LABELS).map(([v, l]) => (

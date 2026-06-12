@@ -196,6 +196,7 @@ export const updateSaleSchema = z.object({
   discount: z.number().min(0).optional(),
   observation: z.string().max(500).optional().or(z.literal('')),
   clientId: z.string().optional().or(z.literal('')),
+  paymentMethod: z.enum(['EFECTIVO', 'YAPE', 'BCP', 'BBVA', 'BANCO_NACION', 'OTROS', 'CREDITO', 'ORDEN_COMPRA']).optional(),
 })
 
 // ─── Fuel Stock Schema ─────────────────────────────────────────────────────

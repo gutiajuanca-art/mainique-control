@@ -23,7 +23,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const parsed = updateSaleSchema.safeParse(body)
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 })
 
-  const { date, discount, observation, clientId } = parsed.data
+  const { date, discount, observation, clientId, paymentMethod } = parsed.data
 
   const updated = await prisma.sale.update({
     where: { id },
@@ -32,6 +32,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       ...(discount !== undefined && { discount }),
       ...(observation !== undefined && { observation: observation || null }),
       ...(clientId !== undefined && { clientId: clientId || null }),
+      ...(paymentMethod !== undefined && { paymentMethod }),
     },
     include: {
       client: { select: { id: true, name: true } },

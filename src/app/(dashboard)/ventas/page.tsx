@@ -12,6 +12,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  EFECTIVO: 'Efectivo',
+  YAPE: 'Yape',
+  BCP: 'BCP',
+  BBVA: 'BBVA',
+  BANCO_NACION: 'Banco Nación',
+  OTROS: 'Otros',
+  CREDITO: 'Crédito',
+  ORDEN_COMPRA: 'Orden de Compra',
+}
 import { SaleStatusBadge, PaymentMethodBadge } from '@/components/dashboard/credit-status-badge'
 import { NewSaleDialog } from '@/components/forms/new-sale-dialog'
 import { VoidSaleDialog } from '@/components/forms/void-sale-dialog'
@@ -340,6 +351,7 @@ function EditSaleDialog({ sale, onClose, onSuccess }: { sale: Sale; onClose: () 
   const [date, setDate] = useState(toDatetimeLocal(sale.date))
   const [discount, setDiscount] = useState(String(sale.discount ?? 0))
   const [observation, setObservation] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState(sale.paymentMethod)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -354,6 +366,7 @@ function EditSaleDialog({ sale, onClose, onSuccess }: { sale: Sale; onClose: () 
           date,
           discount: parseFloat(discount) || 0,
           observation: observation || undefined,
+          paymentMethod,
         }),
       })
       if (res.ok) onSuccess()
@@ -372,6 +385,17 @@ function EditSaleDialog({ sale, onClose, onSuccess }: { sale: Sale; onClose: () 
           <div className="space-y-2">
             <Label>Fecha y hora</Label>
             <Input type="datetime-local" value={date} onChange={e => setDate(e.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <Label>Forma de pago</Label>
+            <Select value={paymentMethod} onValueChange={setPaymentMethod}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {Object.entries(PAYMENT_METHOD_LABELS).map(([v, l]) => (
+                  <SelectItem key={v} value={v}>{l}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-2">
             <Label>Descuento (S/)</Label>
